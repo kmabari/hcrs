@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { db, auth } from '@/lib/firebase';
+import { toast } from 'sonner';
 
 const mobOf = (m: any) => String(m?.mobile || '').replace(/\D/g, '').slice(-10);
 const ms = (v: any) => { if (!v) return 0; const t = v.toDate ? v.toDate().getTime() : (v.seconds ? v.seconds * 1000 : new Date(v).getTime()); return Number.isNaN(t) ? 0 : t; };
@@ -34,7 +37,25 @@ export default function RecordsAuditPanel({ members, adminEmails, getStatus }: {
       const nm = String(m.name || '').trim();
       return !nm || nm === 'Member' || nm === 'undefined' || !mobOf(m) || !m.membershipId || (m.isPaid !== true && !m.registeredBy);
     });
-    return { total: members.length, admins, deleted, noMobile, base: base.length, hidden, shown: base.length - hidden, dupGroups, suspicious };
+    // Placeholder "Member" profiles (auto-created, no real name / ID / phone)
+    const isPlaceholder = (m: any) => {
+      const nm = String(m.name || '').trim().toLowerCase();
+      const noName = !nm || nm === 'member' || nm === 'undefined';
+      const noId = !m.membershipId || /PENDING/i.test(String(m.membershipId));
+      return noName && noId && !mobOf(m);
+    };
+    const emailMob = (m: any) => { const x = /^(\d{10})(?:_[a-z0-9]+)?@hcrs\.society$/i.exec(String(m.email || '').trim()); return x ? x[1] : ''; };
+    const genuineByMob = new Map<string, any>();
+    base.forEach(m => { if (!isPlaceholder(m) && mobOf(m)) genuineByMob.set(mobOf(m), m); });
+    const placeholders = base.filter(isPlaceholder).map(m => {
+      const em = emailMob(m);
+      const g = em ? genuineByMob.get(em) : null;
+      const paid = m.isPaid === true || !!m.lastPaymentId || !!m.paymentId;
+      let kind: 'dup' | 'orphan' | 'review';
+      if (g) kind = 'dup'; else if (paid) kind = 'review'; else kind = 'orphan';
+      return { m, em, g, kind, paid };
+    });
+    return { placeholders, total: members.length, admins, deleted, noMobile, base: base.length, hidden, shown: base.length - hidden, dupGroups, suspicious };
   }, [members, adminEmails, getStatus]);
 
   const exportDup = () => {
@@ -51,6 +72,17 @@ export default function RecordsAuditPanel({ members, adminEmails, getStatus }: {
     XLSX.writeFile(wb, `HCRS_Records_Audit_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
+  const [busyUid, setBusyUid] = useState('');
+  const removePlaceholder = async (m: any) => {
+    const uid = m.uid || m.id; if (!uid) return;
+    if (!window.confirm('ഈ ശൂന്യ "Member" പ്രൊഫൈൽ ഒഴിവാക്കണോ? (സോഫ്റ്റ് ഡിലീറ്റ് — ഡാറ്റ ഡാറ്റാബേസിൽ ഉണ്ടാകും)')) return;
+    setBusyUid(uid);
+    try {
+      await updateDoc(doc(db, 'users', uid), { status: 'deleted', renewalPending: false, deletedAt: serverTimestamp(), deletedBy: auth.currentUser?.email || 'admin', deleteReason: 'placeholder-member' });
+      toast.success('ഒഴിവാക്കി. ലിസ്റ്റ് പുതുക്കുമ്പോൾ മാറും.');
+      m.status = 'deleted';
+    } catch (e: any) { toast.error(e?.message || 'Failed'); } finally { setBusyUid(''); }
+  };
   const Stat = ({ label, value }: { label: string; value: number }) => (
     <div className="rounded-xl border p-3 bg-white"><p className="text-[11px] font-bold text-slate-500">{label}</p><p className="text-xl font-black font-mono">{value.toLocaleString('en-IN')}</p></div>
   );
@@ -88,6 +120,26 @@ export default function RecordsAuditPanel({ members, adminEmails, getStatus }: {
             {audit.dupGroups.length > 200 && <p className="text-xs text-slate-500">ആദ്യത്തെ 200 മാത്രം കാണിച്ചു. ബാക്കി Excel-ൽ ഉണ്ട്.</p>}
           </div>
         )}
+      </div>
+
+      <div className="rounded-xl border p-3 bg-amber-50">
+        <p className="text-sm font-black">"MEMBER" എന്ന് മാത്രം കാണിക്കുന്ന പ്രൊഫൈലുകൾ ({audit.placeholders.length})</p>
+        <p className="text-xs text-slate-600 mb-2">പേര് "Member", ID PENDING, ഫോൺ ഇല്ല. ലോഗിൻ ഇ-മെയിലിലെ നമ്പർ വെച്ച് ഒറിജിനൽ അംഗം ഉണ്ടോ എന്ന് നോക്കി തരംതിരിക്കുന്നു. ബൾക്ക് ക്ലീനപ്പിന് മുമ്പ് Firebase ബാക്കപ്പ് എടുക്കുക.</p>
+        <div className="space-y-1 max-h-[50vh] overflow-y-auto text-xs">
+          {audit.placeholders.filter(p => p.m.status !== 'deleted').slice(0, 300).map(({ m, em, g, kind, paid }, i) => (
+            <div key={(m.uid || m.id || '') + i} className="rounded border bg-white px-2 py-1 flex flex-wrap items-center gap-2">
+              <span className={`font-black px-1.5 rounded ${kind === 'dup' ? 'bg-emerald-100 text-emerald-800' : kind === 'orphan' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>
+                {kind === 'dup' ? 'DUPLICATE' : kind === 'orphan' ? 'ORPHAN' : 'REVIEW'}
+              </span>
+              <span className="font-mono break-all">{m.email || 'no-email'}</span>
+              <span>• reg {dateStr(m.registrationDate)} • paid:{paid ? 'Y' : 'N'}{m.renewalPending ? ' • renewal-pending' : ''}</span>
+              {g && <span className="text-emerald-700">→ ഒറിജിനൽ: {g.name} ({g.membershipId || 'no-ID'}, {mobOf(g)})</span>}
+              {kind !== 'review' && <button type="button" disabled={busyUid === (m.uid || m.id)} onClick={() => removePlaceholder(m)} className="ml-auto text-[11px] font-bold bg-red-700 text-white rounded px-2 py-0.5 disabled:opacity-50">Remove</button>}
+              {!em && kind !== 'dup' && <span className="text-slate-500">(നമ്പർ കണ്ടെത്താനായില്ല)</span>}
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-slate-500 mt-2">DUPLICATE = അതേ മൊബൈലിൽ ഒറിജിനൽ അംഗം ഉണ്ട് → ഒഴിവാക്കാം. ORPHAN = ഒറിജിനൽ റെക്കോർഡും പേയ്മെന്റും ഇല്ല → ഒഴിവാക്കാം. REVIEW = പേയ്മെന്റ് ഉണ്ട് → ഒഴിവാക്കരുത്, പരിശോധിക്കുക.</p>
       </div>
 
       <div>
