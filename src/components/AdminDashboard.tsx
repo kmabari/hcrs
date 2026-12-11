@@ -5,6 +5,7 @@ import ClaimVerificationPanel from './ClaimVerificationPanel';
 import ClaimVerifyDialog from './ClaimVerifyDialog';
 import RecordsAuditPanel from './RecordsAuditPanel';
 import ExtraLoginsPanel from './ExtraLoginsPanel';
+import RenewalPaymentsReport from './RenewalPaymentsReport';
 import { isMainAdminAccount } from '../lib/adminAccess';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
@@ -2909,6 +2910,21 @@ export default function AdminDashboard({
             </button>
 
             <button
+              onClick={() => setActiveTab2('renewal_payments')}
+              className={cn(
+                "w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all group tracking-tight",
+                activeTab === 'renewal_payments' 
+                  ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20" 
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <RefreshCw className={cn("w-4 h-4", activeTab === 'renewal_payments' ? 'text-white' : 'text-emerald-500')} />
+                <span className="font-extrabold">Renewal Payments (റിന്യൂവൽ പേയ്മെന്റ്)</span>
+              </div>
+            </button>
+
+            <button
               onClick={() => setActiveTab2('reports')}
               className={cn(
                 "w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all group tracking-tight",
@@ -3329,6 +3345,17 @@ export default function AdminDashboard({
               >
                 <FileText className="w-4 h-4 text-emerald-600" />
                 <span>Claim Verification (വെരിഫൈ തുക)</span>
+              </button>
+
+              <button 
+                onClick={() => { setActiveTab2('renewal_payments'); setMobileSidebarOpen(false); }} 
+                className={cn(
+                  "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-xs transition-colors",
+                  activeTab === 'renewal_payments' ? 'bg-emerald-600 text-white font-black' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                )}
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>Renewal Payments (റിന്യൂവൽ പേയ്മെന്റ്)</span>
               </button>
 
               <button 
@@ -4803,6 +4830,8 @@ export default function AdminDashboard({
             {activeTab === 'campaign_templates' && (
               <CampaignTemplateManager members={members} />
             )}
+
+            {activeTab === 'renewal_payments' && <RenewalPaymentsReport />}
 
             {activeTab === 'payment_ops' && (
               <PaymentOperationsManager user={user || null} />
