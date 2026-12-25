@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { fmtDate, fmtId, fmtNum } from '../lib/format';
+import { DistrictSelect, ConstituencySelect } from './GeoSelect';
+import { normalizeDistrict, normalizeConstituency, constituenciesFor } from '../lib/geo';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
@@ -4215,14 +4217,15 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     required
                     error={validationErrors['customerDistrict']}
                   >
-                    <Input 
-                      value={customerDistrict} 
-                      onChange={(e) => {
-                        handleCustomerDistrictChange(e.target.value);
+                    <DistrictSelect
+                      value={customerDistrict}
+                      invalid={!!validationErrors['customerDistrict']}
+                      onChange={(v) => {
+                        const prevD = normalizeDistrict(customerDistrict) || customerDistrict;
+                        handleCustomerDistrictChange(v);
                         clearFieldError('customerDistrict');
-                      }} 
-                      placeholder={tPlaceholder('District', 'ജില്ല')}
-                      className={`h-10 border ${validationErrors['customerDistrict'] ? 'border-rose-500 bg-rose-50/50' : 'border-slate-300'} rounded-xl font-bold bg-white focus:bg-white focus:border-indigo-600 text-xs sm:text-sm text-slate-900 shadow-2xs`}
+                        if (v !== prevD && !constituenciesFor(v).includes(normalizeConstituency(customerConstituency, v))) handleCustomerConstituencyChange('');
+                      }}
                     />
                   </FormFieldBox>
 
@@ -4235,14 +4238,14 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     required
                     error={validationErrors['customerConstituency']}
                   >
-                    <Input 
-                      value={customerConstituency} 
-                      onChange={(e) => {
-                        handleCustomerConstituencyChange(e.target.value);
+                    <ConstituencySelect
+                      district={customerDistrict}
+                      value={customerConstituency}
+                      invalid={!!validationErrors['customerConstituency']}
+                      onChange={(v) => {
+                        handleCustomerConstituencyChange(v);
                         clearFieldError('customerConstituency');
-                      }} 
-                      placeholder={tPlaceholder('Assembly Constituency / Mandalam', 'നിയമസഭാ മണ്ഡലം')}
-                      className={`h-10 border ${validationErrors['customerConstituency'] ? 'border-rose-500 bg-rose-50/50' : 'border-slate-300'} rounded-xl font-bold bg-white focus:bg-white focus:border-indigo-600 text-xs sm:text-sm text-slate-900 shadow-2xs`}
+                      }}
                     />
                   </FormFieldBox>
 
@@ -4916,12 +4919,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       icon="📍"
                       theme="rose"
                     >
-                      <Input 
-                        value={spouseDistrict} 
-                        onChange={(e) => setSpouseDistrict(e.target.value)} 
-                        placeholder={tPlaceholder('District', 'ജില്ല')}
-                        className="h-10 border border-slate-300 rounded-xl font-bold bg-white focus:bg-white focus:border-rose-500 text-xs sm:text-sm text-slate-900 shadow-2xs"
-                      />
+                      <DistrictSelect value={spouseDistrict} onChange={(v) => { setSpouseDistrict(v); if (!constituenciesFor(v).includes(normalizeConstituency(spouseConstituency, v))) setSpouseConstituency(''); }} />
                     </FormFieldBox>
 
                     {/* Assembly Constituency */}
@@ -4930,12 +4928,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       icon="🏛️"
                       theme="rose"
                     >
-                      <Input 
-                        value={spouseConstituency} 
-                        onChange={(e) => setSpouseConstituency(e.target.value)} 
-                        placeholder={tPlaceholder('Assembly Constituency', 'നിയമസഭാ മണ്ഡലം')}
-                        className="h-10 border border-slate-300 rounded-xl font-bold bg-white focus:bg-white focus:border-rose-500 text-xs sm:text-sm text-slate-900 shadow-2xs"
-                      />
+                      <ConstituencySelect district={spouseDistrict} value={spouseConstituency} onChange={(v) => setSpouseConstituency(v)} />
                     </FormFieldBox>
 
                     {/* Post Office */}
@@ -5546,12 +5539,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       icon="📍"
                       theme="amber"
                     >
-                      <Input 
-                        value={parentDistrict} 
-                        onChange={(e) => setParentDistrict(e.target.value)} 
-                        placeholder={tPlaceholder('District', 'ജില്ല')}
-                        className="h-10 border border-slate-300 rounded-xl font-bold bg-white focus:bg-white focus:border-amber-500 text-xs sm:text-sm text-slate-900 shadow-2xs"
-                      />
+                      <DistrictSelect value={parentDistrict} onChange={(v) => { setParentDistrict(v); if (!constituenciesFor(v).includes(normalizeConstituency(parentConstituency, v))) setParentConstituency(''); }} />
                     </FormFieldBox>
 
                     {/* Assembly Constituency */}
@@ -5560,12 +5548,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       icon="🏛️"
                       theme="amber"
                     >
-                      <Input 
-                        value={parentConstituency} 
-                        onChange={(e) => setParentConstituency(e.target.value)} 
-                        placeholder={tPlaceholder('Assembly Constituency', 'നിയമസഭാ മണ്ഡലം')}
-                        className="h-10 border border-slate-300 rounded-xl font-bold bg-white focus:bg-white focus:border-amber-500 text-xs sm:text-sm text-slate-900 shadow-2xs"
-                      />
+                      <ConstituencySelect district={parentDistrict} value={parentConstituency} onChange={(v) => setParentConstituency(v)} />
                     </FormFieldBox>
 
                     {/* Post Office */}
@@ -6176,12 +6159,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       icon="📍"
                       theme="amber"
                     >
-                      <Input 
-                        value={childDistrict} 
-                        onChange={(e) => setChildDistrict(e.target.value)} 
-                        placeholder={tPlaceholder('District', 'ജില്ല')}
-                        className="h-10 border border-slate-300 rounded-xl font-bold bg-white focus:bg-white focus:border-amber-500 text-xs sm:text-sm text-slate-900 shadow-2xs"
-                      />
+                      <DistrictSelect value={childDistrict} onChange={(v) => { setChildDistrict(v); if (!constituenciesFor(v).includes(normalizeConstituency(childConstituency, v))) setChildConstituency(''); }} />
                     </FormFieldBox>
 
                     {/* Assembly Constituency */}
@@ -6190,12 +6168,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       icon="🏛️"
                       theme="amber"
                     >
-                      <Input 
-                        value={childConstituency} 
-                        onChange={(e) => setChildConstituency(e.target.value)} 
-                        placeholder={tPlaceholder('Assembly Constituency', 'നിയമസഭാ മണ്ഡലം')}
-                        className="h-10 border border-slate-300 rounded-xl font-bold bg-white focus:bg-white focus:border-amber-500 text-xs sm:text-sm text-slate-900 shadow-2xs"
-                      />
+                      <ConstituencySelect district={childDistrict} value={childConstituency} onChange={(v) => setChildConstituency(v)} />
                     </FormFieldBox>
 
                     {/* Post Office */}

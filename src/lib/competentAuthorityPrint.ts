@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { districtName as geoDistrictName } from './geo';
 import html2canvas from 'html2canvas';
 import { html2canvasOklchOnClone } from './imageUtils';
 import { toast } from 'sonner';
@@ -96,7 +97,7 @@ export const renderPersonCompetentAuthorityClaimPage = (
 
   // Address
   const districtObj = DISTRICTS.find(d => d.code === (claim?.userDistrict || userProf?.district));
-  const districtName = districtObj?.name || claim?.userDistrict || userProf?.district || 'Kerala';
+  const districtName = districtObj?.name || geoDistrictName(claim?.userDistrict || userProf?.district || '') || 'Kerala';
   const constName = claim?.userConstituency || claim?.constituency || userProf?.assemblyConstituency || '';
   const permAddress = claim?.userAddress || claim?.address || userProf?.address || 'N/A';
   const postOffice = claim?.postOffice || userProf?.postOffice || '';

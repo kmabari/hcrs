@@ -7,6 +7,7 @@ import ClaimVerifyDialog from './ClaimVerifyDialog';
 import RecordsAuditPanel from './RecordsAuditPanel';
 import ExtraLoginsPanel from './ExtraLoginsPanel';
 import ClaimMobileConflictsPanel from './ClaimMobileConflictsPanel';
+import ClaimGeoIssuesPanel from './ClaimGeoIssuesPanel';
 import RenewalPaymentsReport from './RenewalPaymentsReport';
 import { isMainAdminAccount } from '../lib/adminAccess';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
@@ -4862,7 +4863,7 @@ export default function AdminDashboard({
 
             {activeTab === 'district_quota' && <DistrictAdminLinks />}
             {activeTab === 'claim_verify' && <><ClaimDiagnose /><ClaimVerifierAccounts /><ClaimVerificationPanel officerName="HCRS Admin" /></>}
-            {activeTab === 'records_audit' && <><ExtraLoginsPanel /><ClaimMobileConflictsPanel /><RecordsAuditPanel members={members} adminEmails={[...MAIN_ADMINS, ...SECOND_ADMINS]} getStatus={getEffectiveMemberStatus} /></>}
+            {activeTab === 'records_audit' && <><ExtraLoginsPanel /><ClaimMobileConflictsPanel /><ClaimGeoIssuesPanel /><RecordsAuditPanel members={members} adminEmails={[...MAIN_ADMINS, ...SECOND_ADMINS]} getStatus={getEffectiveMemberStatus} /></>}
             {activeTab === 'district_quota' && (
               <DistrictQuotaManager
                 districtQuotas={districtQuotas}

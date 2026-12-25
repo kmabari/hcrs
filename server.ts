@@ -20,6 +20,7 @@ import {
 } from "./src/lib/paymentReceiptInvariants.js";
 import { generateNewMembershipId, getAssemblyCode, getDistrictCode } from "./src/constants.js";
 import { INDIA_STATE_CODES } from "./src/data/indiaLocations.js";
+import { geoNeedsFix, normalizeDistrict, normalizeConstituency, districtOfConstituency } from "./src/lib/geo.js";
 
 // In-memory cache for fast members retrieval
 let membersMemoryCache: { data: any[]; timestamp: number } | null = null;
@@ -2669,6 +2670,32 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
       });
       const conflicts = Array.from(groups.entries()).filter(([, forms]) => forms.length > 1).map(([mobile, forms]) => ({ mobile, forms }));
       return res.json({ success: true, count: conflicts.length, conflicts: conflicts.slice(0, 500) });
+    } catch (err: any) {
+      return res.status(500).json({ error: String(err?.message || 'scan failed').slice(0, 200) });
+    }
+  });
+
+  // Admin: statement forms whose district / mandalam can't be recognised (read-only, nothing is changed).
+  app.get(["/api/admin/claim-geo-issues", "/admin/claim-geo-issues"], async (_req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: 'Database unavailable' });
+      const snap = await dbAdmin.collection('claims').get();
+      const issues: any[] = [];
+      snap.docs.forEach((d: any) => {
+        const x: any = d.data() || {};
+        if (x.deletedAt || x.status === 'deleted') return;
+        const dist = x.userDistrict || x.district || '';
+        const cons = x.userConstituency || x.constituency || x.assemblyConstituency || '';
+        const bad = geoNeedsFix(dist, cons);
+        if (!bad.district && !bad.constituency) return;
+        issues.push({
+          id: d.id, relation: x.relation || 'Self', name: x.userName || x.name || '', mobile: String(x.individualMobile || x.userMobile || '').replace(/\D/g, '').slice(-10),
+          token: x.tokenNo || x.serialNo || '', district: dist, constituency: cons,
+          suggestedDistrict: normalizeDistrict(dist) || districtOfConstituency(cons) || '', suggestedConstituency: normalizeConstituency(cons, dist) || '',
+          badDistrict: bad.district, badConstituency: bad.constituency
+        });
+      });
+      return res.json({ success: true, count: issues.length, issues: issues.slice(0, 1000) });
     } catch (err: any) {
       return res.status(500).json({ error: String(err?.message || 'scan failed').slice(0, 200) });
     }
