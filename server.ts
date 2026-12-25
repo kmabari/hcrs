@@ -2621,6 +2621,59 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
     }
   });
 
+  // ONE MOBILE – ONE FORM. Members' forms are checked against everyone else's. Returns only which mobiles are taken
+  // (never the other owner's name or details). The household's own forms are excluded.
+  app.post(["/api/claims/mobile-check", "/claims/mobile-check"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: 'Database unavailable' });
+      const who = await getRequestIdentity(req);
+      if (!who) return res.status(401).json({ error: 'Login required' });
+      const last10 = (v: any) => String(v ?? '').replace(/\D/g, '').slice(-10);
+      const mobiles = Array.from(new Set((Array.isArray(req.body?.mobiles) ? req.body.mobiles : []).map(last10).filter((m: string) => /^\d{10}$/.test(m)))).slice(0, 8) as string[];
+      const ownMobile = who.mobile || who.aliasMobile || '';
+      const taken: string[] = [];
+      for (const m of mobiles) {
+        const variants: any[] = [m, '+91' + m, '91' + m, '0' + m, Number(m)];
+        const found = new Map<string, any>();
+        for (const field of ['individualMobile', 'memberMobile']) {
+          const snap = await dbAdmin.collection('claims').where(field, 'in', variants).limit(20).get();
+          snap.docs.forEach((d: any) => found.set(d.id, d.data() || {}));
+        }
+        const other = Array.from(found.values()).some((c: any) => {
+          const sameHousehold = c.uid === who.uid || (!!ownMobile && last10(c.userMobile) === ownMobile);
+          return !sameHousehold;
+        });
+        if (other) taken.push(m);
+      }
+      return res.json({ success: true, taken });
+    } catch (err: any) {
+      return res.status(500).json({ error: String(err?.message || 'check failed').slice(0, 200) });
+    }
+  });
+
+  // Admin: same mobile used on more than one person's form (read-only list, nothing is removed).
+  app.get(["/api/admin/claim-mobile-conflicts", "/admin/claim-mobile-conflicts"], async (_req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: 'Database unavailable' });
+      const last10 = (v: any) => String(v ?? '').replace(/\D/g, '').slice(-10);
+      const snap = await dbAdmin.collection('claims').get();
+      const groups = new Map<string, any[]>();
+      snap.docs.forEach((d: any) => {
+        const x: any = d.data() || {};
+        const m = last10(x.individualMobile || x.memberMobile || x.userMobile);
+        if (m.length !== 10) return;
+        (groups.get(m) || groups.set(m, []).get(m)!).push({
+          id: d.id, relation: x.relation || 'Self', name: x.userName || x.name || '', token: x.tokenNo || x.serialNo || '',
+          primary: last10(x.userMobile), district: x.userDistrict || x.district || '', uid: x.uid || ''
+        });
+      });
+      const conflicts = Array.from(groups.entries()).filter(([, forms]) => forms.length > 1).map(([mobile, forms]) => ({ mobile, forms }));
+      return res.json({ success: true, count: conflicts.length, conflicts: conflicts.slice(0, 500) });
+    } catch (err: any) {
+      return res.status(500).json({ error: String(err?.message || 'scan failed').slice(0, 200) });
+    }
+  });
+
   // ---- ONE PERMANENT LOGIN PER MOBILE ----
   // Public: verifies the PIN against the member record, then makes sure the single primary Auth account
   // <mobile>@hcrs.society exists with that PIN as password. The client then signs in with it (no extra accounts).

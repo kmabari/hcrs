@@ -2158,6 +2158,55 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
       return;
     }
 
+    // ONE MOBILE – ONE FORM: every person's form needs a different mobile number.
+    {
+      const norm = (v: any) => String(v ?? '').replace(/\D/g, '').slice(-10);
+      const DUP_MSG = 'ഈ മൊബൈൽ നമ്പറിൽ ഇതിനകം ഒരു ഫോം രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്. ഓരോ വ്യക്തിക്കും വ്യത്യസ്ത മൊബൈൽ നമ്പർ നൽകുക. സംശയമുണ്ടെങ്കിൽ ജില്ലാ അഡ്മിനെ ബന്ധപ്പെടുക.';
+      const entries: Array<{ key: string; mob: string }> = [];
+      if (selfSelected && shouldProcessSelf) entries.push({ key: 'self', mob: norm(customerMobile || user?.mobile) });
+      if (shouldProcessSpouse) entries.push({ key: 'spouseMobile', mob: norm(spouseMobile) });
+      if (shouldProcessParent) entries.push({ key: 'parentMobile', mob: norm(parentMobile) });
+      if (shouldProcessChild) entries.push({ key: 'childMobile', mob: norm(childMobile) });
+      // forms already saved in this household (not being re-submitted now) also count
+      const savedOthers: string[] = [];
+      if (!shouldProcessSelf) savedOthers.push(norm(selfClaim?.individualMobile || customerMobile || user?.mobile));
+      if (!shouldProcessSpouse && spouseClaim) savedOthers.push(norm(spouseClaim.individualMobile));
+      if (!shouldProcessParent && parentClaim) savedOthers.push(norm(parentClaim.individualMobile));
+      if (!shouldProcessChild && childClaim) savedOthers.push(norm(childClaim.individualMobile));
+      const seenMob = new Set(savedOthers.filter(m => m.length === 10));
+      for (const e of entries) {
+        if (e.mob.length !== 10) continue;
+        if (seenMob.has(e.mob)) { toast.error(DUP_MSG); return; }
+        seenMob.add(e.mob);
+      }
+      const toCheck = entries.map(e => e.mob).filter(m => m.length === 10);
+      if (toCheck.length) {
+        try {
+          const r = await authenticatedFetch('/api/claims/mobile-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobiles: toCheck }) });
+          if (r.ok) {
+            const j = await r.json().catch(() => ({}));
+            const taken: string[] = Array.isArray(j.taken) ? j.taken : [];
+            const bad = entries.find(e => taken.includes(e.mob));
+            if (bad) {
+              setValidationErrors(prev => ({ ...prev, [bad.key === 'self' ? 'customerMobile' : bad.key]: DUP_MSG }));
+              toast.error(DUP_MSG);
+              return;
+            }
+          }
+        } catch (e) { console.warn('mobile uniqueness check unavailable', e); }
+      }
+    }
+
+    // Joining date: only 01/01/2016 – 07/12/2023, never a future date.
+    {
+      const bad = (v: any) => { const x = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) && (x < '2016-01-01' || x > '2023-12-07'); };
+      const jd: Array<[boolean, any]> = [[shouldProcessSelf, customerJoiningDate || selfJoiningDate], [shouldProcessSpouse, spouseJoiningDate], [shouldProcessParent, parentJoiningDate], [shouldProcessChild, childJoiningDate]];
+      if (jd.some(([on, v]) => on && bad(v))) {
+        toast.error('ചേർന്ന തീയതി 01/01/2016 മുതൽ 07/12/2023 വരെ മാത്രം നൽകുക. (Joining date must be between 01/01/2016 and 07/12/2023.)');
+        return;
+      }
+    }
+
     // 1. Mandatory validation for Self Claim (All 5 Sections Mandatory)
     const errs: Record<string, string> = {};
     const missing: Array<{ id: string; key: string; label: string }> = [];
@@ -4146,7 +4195,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     optional
                   >
                     <Input 
-                      type="date"
+                      type="date" min="2016-01-01" max="2023-12-07"
                       value={customerJoiningDate} 
                       onChange={(e) => {
                         setCustomerJoiningDate(e.target.value);
@@ -4794,7 +4843,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     theme="rose"
                   >
                     <Input 
-                      type="date"
+                      type="date" min="2016-01-01" max="2023-12-07"
                       value={spouseJoiningDate} 
                       onChange={(e) => setSpouseJoiningDate(e.target.value)} 
                       className="h-11 border-2 border-rose-200 rounded-xl font-bold bg-white text-xs sm:text-sm text-slate-900 shadow-xs focus:border-rose-500"
@@ -5424,7 +5473,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     theme="amber"
                   >
                     <Input 
-                      type="date"
+                      type="date" min="2016-01-01" max="2023-12-07"
                       value={parentJoiningDate} 
                       onChange={(e) => setParentJoiningDate(e.target.value)} 
                       className="h-11 border-2 border-amber-200 rounded-xl font-bold bg-white text-xs sm:text-sm text-slate-900 shadow-xs focus:border-amber-500"
@@ -6054,7 +6103,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     theme="amber"
                   >
                     <Input 
-                      type="date"
+                      type="date" min="2016-01-01" max="2023-12-07"
                       value={childJoiningDate} 
                       onChange={(e) => setChildJoiningDate(e.target.value)} 
                       className="h-11 border-2 border-amber-200 rounded-xl font-bold bg-white text-xs sm:text-sm text-slate-900 shadow-xs focus:border-amber-500"
