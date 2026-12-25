@@ -6,6 +6,7 @@ import { sanitizeMemberAddress } from './utils';
 import { toast } from 'sonner';
 import { fmtDate, fmtDateTime, fmtNum } from './format';
 import { districtName as geoDistrictName, normalizeConstituency } from './geo';
+import { familyOrder, relationLabelOf } from './familySlots';
 
 export const formatClaimDateTime = (ts: any): string => {
   // v5: always DD/MM/YYYY, hh:mm AM/PM; never "[object Object]" (handles JSON `_seconds` timestamps too)
@@ -869,6 +870,11 @@ export const renderPersonCourtClaimPage = (
   const addrText = fxEsc(addressStr ? fullAddress : '');
   const placeText = fxEsc(claim.place || claim.declarationPlace || userProf?.place || '');
   const cvOn = !!cv;
+  // v5 consent record: new forms carry consentRecord; older forms rely on the HCRS membership consent (nothing written to DB).
+  const consentRec: any = claim.consentRecord || (Array.isArray(claim.consentHistory) && claim.consentHistory.length ? claim.consentHistory[claim.consentHistory.length - 1] : null);
+  const consentLine = consentRec
+    ? fxEsc(`Consent recorded online: ${fmtDateTime(consentRec.acceptedAt) || '-'} • Consent text ${consentRec.version || ''}${consentRec.filledBy ? ' • Filled by: ' + consentRec.filledBy : ''}`)
+    : `Form submitted: ${fxEsc(fmtDate(claim.createdAt) || '-')} • അധിക നിബന്ധനകൾ: HCRS അംഗത്വ സമ്മതം പ്രകാരം`;
   const cvNum = (n: any) => (cv && Number.isFinite(Number(n))) ? String(Math.round(Number(n))) : '';
   const cvTick = (on: boolean) => `<i class="fx-check${on ? ' on' : ''}">${on ? '✓' : ''}</i>`;
   const auditParts = cv?.auditDate ? String(cv.auditDate).split('-') : [];
@@ -927,6 +933,7 @@ export const renderPersonCourtClaimPage = (
           <div class="fx-decl-foot">
             <div class="fx-decl-left">
               <div class="fx-confirm">${cvTick(true)} <span>CONDITIONS CONFIRMED &amp; VERIFIED</span></div>
+              <div class="fx-consent" style="font-size: 8.5px; font-weight: 700; color: #334155; margin-top: 2px;">${consentLine}</div>
               <div class="fx-datepl"><span class="fx-label">DATE:</span> <b>${stmtParts[0] ? stmtDateText : 'DD &nbsp;/&nbsp; MM &nbsp;/&nbsp; YYYY'}</b> <span class="fx-label" style="margin-left: 18px;">PLACE:</span> <span class="fx-underline">${placeText}</span></div>
             </div>
             <div class="fx-decl-sig">
@@ -1102,7 +1109,7 @@ export const renderPersonFullAdminClaimPage = (
             </div>
             <div>
               <span class="meta-label">Relationship in Combo</span>
-              <span class="meta-val" style="color: #be185d; font-size: 11.5px;">${claim.relation || 'Self'}</span>
+              <span class="meta-val" style="color: #be185d; font-size: 11.5px;">${relationLabelOf(claim, 'en')}</span>
             </div>
             <div>
               <span class="meta-label">Mobile Number</span>
@@ -1449,12 +1456,13 @@ export const getCourtComboHtml = (primaryMember: any, memberClaims: any[]): stri
   if (!memberClaims || memberClaims.length === 0) return '';
   const uniqueMap = new Map<string, any>();
   for (const c of memberClaims) {
-    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}`;
+    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}_${c.childSlot || ''}`;
     if (!uniqueMap.has(key)) {
       uniqueMap.set(key, c);
     }
   }
-  const cleanClaims = Array.from(uniqueMap.values());
+  // v5 order: Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+  const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
 
   return `<!DOCTYPE html>
@@ -1722,12 +1730,13 @@ export const printCourtComboReport = (primaryMember: any, memberClaims: any[]) =
   // Deduplicate
   const uniqueMap = new Map<string, any>();
   for (const c of memberClaims) {
-    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}`;
+    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}_${c.childSlot || ''}`;
     if (!uniqueMap.has(key)) {
       uniqueMap.set(key, c);
     }
   }
-  const cleanClaims = Array.from(uniqueMap.values());
+  // v5 order: Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+  const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
 
   const printWin = window.open('', '_blank');
@@ -1913,12 +1922,13 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
   const uniqueMap = new Map<string, any>();
   for (const c of claimsList) {
     if (!c) continue;
-    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}`;
+    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}_${c.childSlot || ''}`;
     if (!uniqueMap.has(key)) {
       uniqueMap.set(key, c);
     }
   }
-  const cleanClaims = Array.from(uniqueMap.values());
+  // v5 order: Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+  const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   if (cleanClaims.length === 0) {
     throw new Error('No valid claim records to render in PDF');
   }
@@ -2250,12 +2260,13 @@ export const printFullAdminComboReport = (primaryMember: any, memberClaims: any[
 
   const uniqueMap = new Map<string, any>();
   for (const c of memberClaims) {
-    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}`;
+    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}_${c.childSlot || ''}`;
     if (!uniqueMap.has(key)) {
       uniqueMap.set(key, c);
     }
   }
-  const cleanClaims = Array.from(uniqueMap.values());
+  // v5 order: Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+  const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
 
   const printWin = window.open('', '_blank');
@@ -2296,12 +2307,13 @@ export const generateFullAdminComboPdf = async (primaryMember: any, memberClaims
 
   const uniqueMap = new Map<string, any>();
   for (const c of memberClaims) {
-    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}`;
+    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}_${c.childSlot || ''}`;
     if (!uniqueMap.has(key)) {
       uniqueMap.set(key, c);
     }
   }
-  const cleanClaims = Array.from(uniqueMap.values());
+  // v5 order: Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+  const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
   const primeName = primaryMember?.name || cleanClaims[0]?.userName || 'Admin_Record';
   const safeName = primeName.replace(/[^a-zA-Z0-9]/g, '_');
