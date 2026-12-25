@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { fmtDate, fmtId, fmtNum } from '../lib/format';
 import { DistrictSelect, ConstituencySelect } from './GeoSelect';
 import { normalizeDistrict, normalizeConstituency, constituenciesFor } from '../lib/geo';
+import { type ChildSlot, CHILD_SLOTS, isChildRelation, childGenderKnown, childRelOf, childSlotNo, childSlotKey, childSlotFormNo, childSlotMl, childSlotEn } from '../lib/familySlots';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
@@ -659,23 +660,6 @@ const CompanyPaymentSection = ({
 /** When several claim records exist for one relation, prefer the company-verified one, then the one with real amounts. */
 const pickBestClaim = (list: any[]) => list.length <= 1 ? list[0] : [...list].sort((a, b) =>
   (b?.companyVerification ? 1 : 0) - (a?.companyVerification ? 1 : 0) || (Number(b?.totalPaid) || 0) - (Number(a?.totalPaid) || 0))[0];
-
-/** v5: up to 2 sons + 2 daughters (forms 4–7). Old docs have no childSlot → slot 1; relation 'Child' (no gender) → first son slot, labelled മകൻ/മകൾ. */
-type ChildSlot = { rel: 'Son' | 'Daughter'; n: 1 | 2 };
-const CHILD_SLOTS: ChildSlot[] = [{ rel: 'Son', n: 1 }, { rel: 'Son', n: 2 }, { rel: 'Daughter', n: 1 }, { rel: 'Daughter', n: 2 }];
-const isChildRelation = (r: any) => ['son', 'daughter', 'child', 'മകൻ', 'മകൾ', 'മക്കൾ', 'മകൻ/മകൾ'].includes(String(r ?? '').trim().toLowerCase());
-const childGenderKnown = (c: any) => ['Son', 'Daughter'].includes(String(c?.relation ?? '').trim()) || /^(f|female|m|male)$/i.test(String(c?.gender ?? '').trim()) || ['മകൻ', 'മകൾ'].includes(String(c?.relation ?? '').trim());
-const childRelOf = (c: any): 'Son' | 'Daughter' => {
-  const r = String(c?.relation ?? '').trim();
-  if (r === 'Son' || r === 'മകൻ') return 'Son';
-  if (r === 'Daughter' || r === 'മകൾ') return 'Daughter';
-  return /^(f|female)$/i.test(String(c?.gender ?? '').trim()) ? 'Daughter' : 'Son';
-};
-const childSlotNo = (c: any): 1 | 2 => (Number(c?.childSlot) === 2 ? 2 : 1);
-const childSlotKey = (s: ChildSlot) => `${s.rel}${s.n}`;
-const childSlotFormNo = (s: ChildSlot) => (s.rel === 'Son' ? 3 + s.n : 5 + s.n);
-const childSlotMl = (s: ChildSlot) => `${s.rel === 'Son' ? 'മകൻ' : 'മകൾ'} ${s.n}`;
-const childSlotEn = (s: ChildSlot) => `${s.rel} ${s.n}`;
 
 /** PAN: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F). */
 const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
