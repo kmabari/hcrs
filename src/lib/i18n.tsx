@@ -322,9 +322,9 @@ export const staticTranslations: TranslationDictionary = {
 
   // Financial Registry / Claim Form
   "claim_registry_title": {
-    ml: "സാമ്പത്തിക വിവര ശേഖരണ രജിസ്ട്രി (Financial Information Registry)",
-    en: "Financial Information Registry",
-    hi: "वित्तीय सूचना रजिस्ट्री"
+    ml: "മെമ്പർ സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം",
+    en: "Member Statement & Verification Form",
+    hi: "सदस्य विवरण एवं सत्यापन फ़ॉर्म"
   },
   "claim_registry_subtitle": {
     ml: "സൊസൈറ്റി ഭാവിയിലുള്ള ക്ഷേമ പദ്ധതികൾ ആസൂത്രണം ചെയ്യുന്നതിനും മുൻഗണനാ വിഭാഗങ്ങളെ കണ്ടെത്തുന്നതിനുമായി വിവരങ്ങൾ ശേഖരിക്കുന്നു.",
@@ -488,12 +488,12 @@ export const staticTranslations: TranslationDictionary = {
   },
   "unified_services_title": {
     ml: "അംഗത്വ, കാർഡ് പുതുക്കൽ & സാമ്പത്തിക വിവര പോർട്ടൽ",
-    en: "Membership, Renewal & Member Statement Portals",
-    hi: "सदस्यता, नवीनीकरण और सदस्य विवरण पोर्टल"
+    en: "Membership, Renewal & Statement-Verification",
+    hi: "सदस्यता, नवीनीकरण और विवरण-सत्यापन"
   },
   "unified_services_desc": {
     ml: "പുതിയ അംഗത്വം എടുക്കാനും, നിലവിലെ കാർഡ് പുതുക്കാനും, സാമ്പത്തിക വിവരങ്ങൾ (Member Statement) സമർപ്പിക്കാനും താഴെയുള്ള സേവനങ്ങൾ ഉപയോഗിക്കുക.",
-    en: "Select a service below for New Registration, Annual Card Renewal, or Member Statement Submission.",
+    en: "Select a service below for New Registration, Annual Card Renewal, or the Member Statement & Verification Form.",
     hi: "नया पंजीकरण, वार्षिक कार्ड नवीनीकरण या सदस्य विवरण जमा करने के लिए नीचे दी गई सेवा का चयन करें।"
   },
   "card_new_membership_title": {
@@ -537,29 +537,29 @@ export const staticTranslations: TranslationDictionary = {
     hi: "अभी नवीनीकरण करें"
   },
   "card_registry_title": {
-    ml: "സാമ്പത്തിക വിവര രജിസ്ട്രി",
-    en: "Member Financial Information Registry",
-    hi: "सदस्य वित्तीय सूचना रजिस्ट्री"
+    ml: "മെമ്പർ സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം",
+    en: "Member Statement & Verification Form",
+    hi: "सदस्य विवरण एवं सत्यापन फ़ॉर्म"
   },
   "card_registry_badge": {
-    ml: "വെരിഫൈഡ് വിവര ശേഖരണം",
-    en: "Verified Information Collection",
-    hi: "सत्यापित सूचना संग्रह"
+    ml: "അംഗം രേഖപ്പെടുത്തുന്നു • കമ്പനി പരിശോധിക്കുന്നു",
+    en: "Member records • Company verifies",
+    hi: "सदस्य दर्ज करें • कंपनी सत्यापित करे"
   },
   "card_registry_sub_badge": {
-    ml: "അംഗങ്ങളുടെ വിവര ശേഖരണ പോർട്ടൽ",
-    en: "Verified Member Information Collection Portal",
-    hi: "सत्यापित सदस्य सूचना संग्रह पोर्टल"
+    ml: "മെമ്പർ സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ",
+    en: "Member Statement & Verification",
+    hi: "सदस्य विवरण एवं सत्यापन"
   },
   "card_registry_desc": {
-    ml: "മെമ്പർമാരുടെ നഷ്ടപരിഹാര ആസൂത്രണം, മുൻഗണനാ ക്രമത്തിലുള്ള ധനസഹായങ്ങൾ എന്നിവയ്ക്കായി ശേഖരിക്കുന്ന വിവരങ്ങൾ.",
-    en: "This portal is designed to collect and verify financial information from members for planning, coordination, and support purposes.",
-    hi: "यह पोर्टल योजना, समन्वय और सहायता के लिए सदस्यों से वित्तीय जानकारी एकत्र करने और सत्यापित करने के लिए है।"
+    ml: "നിങ്ങൾ നൽകിയ തുകയും തിരികെ ലഭിച്ച തുകയും ഓർമ്മയിൽ നിന്ന് രേഖപ്പെടുത്തുക. കമ്പനി നിയോഗിക്കുന്ന ജീവനക്കാർ അത് കമ്പനി രേഖകളുമായി ഒത്തുനോക്കി ശരിയായ തുക രേഖപ്പെടുത്തും.",
+    en: "Record the amount you paid and received, from memory. Company-appointed staff will check it against company records and record the correct figure.",
+    hi: "आपने जो राशि दी और वापस पाई, उसे याद से दर्ज करें। कंपनी द्वारा नियुक्त कर्मचारी इसे कंपनी रिकॉर्ड से मिलाकर सही राशि दर्ज करेंगे।"
   },
   "card_registry_btn": {
-    ml: "Member Statement Form",
-    en: "Member Statement Form",
-    hi: "Member Statement Form"
+    ml: "ഫോം പൂരിപ്പിക്കുക",
+    en: "Fill Statement & Verification Form",
+    hi: "फ़ॉर्म भरें"
   },
   "btn_next_update": {
     ml: "അടുത്ത അപ്ഡേഷൻ (NEXT)",

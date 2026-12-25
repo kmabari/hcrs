@@ -140,7 +140,7 @@ HCRS സൊസൈറ്റിയെക്കുറിച്ചോ, ലോഗി�
 
     // 3. Claims / Money / Refund Registry
     if (hasWord(['ക്ലൈം', 'claim', 'പണം', 'പൈസ', 'കാശു', 'തുക', 'വാങ്ങാൻ', ' money', ' refund', ' registry', ' register claim', 'ഫോം', 'സമർപ്പിക്കുക', 'വруമാനം'])) {
-      return `📋 **HCRS സപ്പോർട്ട് ക്ലൈം ഫോം (Financial Information Registry) വിവരങ്ങൾ:**
+      return `📋 **HCRS സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം (Member Statement & Verification Form) വിവരങ്ങൾ:**
 
 ഹൈക്കുറിച്ച് കമ്മ്യൂണിറ്റി അഗങ്ങളുടെ സാമ്പത്തിക സാഹചര്യങ്ങളും വാലറ്റ് കുടുങ്ങിക്കിടക്കുന്ന തുകകളും സംബന്ധിച്ച വിവരങ്ങൾ ശേഖരിക്കുന്ന സുതാര്യമായ ഒരു വിവരശേഖരണ പ്ലാറ്റ്‌ഫോമാണ് **Member Financial Information Registry**.
 

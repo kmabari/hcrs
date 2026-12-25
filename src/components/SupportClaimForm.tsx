@@ -92,7 +92,7 @@ function ClaimSerialGuide({ formLang = 'bilingual' }: { formLang?: FormLanguage 
         <div className="flex justify-between items-start border-b border-dashed border-slate-200 pb-2.5 mb-2.5 gap-2">
           <div className="min-w-0">
             <p className="text-[8px] font-black tracking-tight text-slate-800 uppercase truncate">HIGHRICH CONSIGNMENT CLAIM</p>
-            <p className="text-[6px] text-slate-400 mt-0.5">FORM NO. 1 / സ്റ്റേറ്റ്മെന്റ് ഫോം</p>
+            <p className="text-[6px] text-slate-400 mt-0.5">FORM NO. 1 / സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം</p>
           </div>
           {/* Highlighted Serial No block with pulse */}
           <div className="border border-dashed border-rose-500 bg-rose-50 px-2 py-1.5 rounded-lg text-right animate-pulse relative shrink-0">
@@ -3863,8 +3863,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               <Users className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-brand-blue" />
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="text-[11px] sm:text-xs font-black text-brand-blue uppercase tracking-tight truncate">Financial Info Registry</h3>
-              <p className="text-[8px] sm:text-[9px] font-extrabold text-slate-600 uppercase tracking-wider truncate">Register up to 3 direct family members</p>
+              <h3 className="text-[11px] sm:text-xs font-black text-brand-blue uppercase tracking-tight truncate">Statement & Verification Form</h3>
+              <p className="text-[8px] sm:text-[9px] font-extrabold text-slate-600 uppercase tracking-wider truncate">Self + up to 3 family members</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -4519,7 +4519,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     ) : (
                       <span className="flex items-center justify-center gap-2 whitespace-normal text-center">
                         <CheckCircle2 className="w-5 h-5 text-amber-200" />
-                        {editingSelf ? t('Update Form 1 Details', 'ഫോം 1 അപ്ഡേറ്റ് ചെയ്യുക') : t('Submit Statement Form', 'ഫോം സബ്മിറ്റ് ചെയ്യുക')}
+                        {editingSelf ? t('Update Form 1 Details', 'ഫോം 1 അപ്ഡേറ്റ് ചെയ്യുക') : t('Submit Statement & Verification Form', 'ഫോം സബ്മിറ്റ് ചെയ്യുക')}
                         <ArrowRight className="w-4 h-4" />
                       </span>
                     )}

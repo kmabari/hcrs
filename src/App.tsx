@@ -5094,7 +5094,7 @@ export default function App() {
                               className="h-10 sm:h-11 px-4 sm:px-5 rounded-xl font-black bg-[#003366] hover:bg-[#002244] text-white text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
                             >
                               <FileText className="w-4 h-4 text-amber-300" />
-                              <span>സ്റ്റേറ്റ്മെന്റ് ഫോം പൂരിപ്പിക്കുക</span>
+                              <span>സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം പൂരിപ്പിക്കുക</span>
                             </Button>
                           ) : userSubmittedClaims.length < 4 ? (
                             <Button
@@ -5180,7 +5180,7 @@ export default function App() {
                         <div className="space-y-2 pt-1">
                           <div className="flex items-center justify-between">
                             <p className="text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300">
-                              വ്യക്തിഗത ക്ലെയിം വിവരങ്ങൾ ({userSubmittedClaims.length}/4 Statement Forms)
+                              വ്യക്തിഗത ക്ലെയിം വിവരങ്ങൾ ({userSubmittedClaims.length}/4 Forms)
                             </p>
                             <span className="text-[9px] text-slate-300 font-bold">
                               Serial Token & Breakdown
@@ -5474,7 +5474,7 @@ export default function App() {
                       പ്രിയ അംഗമേ, താങ്കളുടെ പുതിയ അംഗത്വം അഡ്മിൻ വെരിഫൈ ചെയ്ത് അപ്പ്രൂവ് ചെയ്യേണ്ടതുണ്ട്.
                     </p>
                     <p className="text-slate-800 font-medium">
-                      അപ്പ്രൂവ് ചെയ്തതിന് ശേഷം മാത്രമേ <strong className="text-slate-950 font-black">Financial Info Registry ഫോം ലഭ്യമാകൂ.</strong>
+                      അപ്പ്രൂവ് ചെയ്തതിന് ശേഷം മാത്രമേ <strong className="text-slate-950 font-black">സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം ലഭ്യമാകൂ.</strong>
                     </p>
                   </div>
 
@@ -5512,7 +5512,7 @@ export default function App() {
                       പ്രിയ അംഗമേ, താങ്കളുടെ പ്ലാൻ കാലാവധി കഴിഞ്ഞിരിക്കുകയാണ്.
                     </p>
                     <p className="text-slate-800 font-medium">
-                      സപ്പോർട്ട് വിവരങ്ങൾ നൽകുന്നതിനുള്ള <strong className="text-slate-950 font-black">Financial Info Registry ഫോം ലഭിക്കുന്നതിനായി താങ്കളുടെ മെമ്പർഷിപ്പ് പുതുക്കുക.</strong>
+                      സപ്പോർട്ട് വിവരങ്ങൾ നൽകുന്നതിനുള്ള <strong className="text-slate-950 font-black">സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം ലഭിക്കുന്നതിനായി താങ്കളുടെ മെമ്പർഷിപ്പ് പുതുക്കുക.</strong>
                     </p>
                   </div>
 

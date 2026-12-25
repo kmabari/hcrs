@@ -799,11 +799,11 @@ export default function LandingPage({
                           <span>{t('unified_services_badge', 'Key Membership & Financial Services')}</span>
                         </div>
                         <h3 className="text-xl sm:text-2xl font-black text-[#1a2b5c] uppercase tracking-tight font-heading">
-                          {t('unified_services_title', 'Membership, Renewal & Member Statement Portals')}
+                          {t('unified_services_title', 'Membership, Renewal & Statement-Verification')}
                         </h3>
                       </div>
                       <p className="text-slate-600 text-xs sm:text-sm font-normal max-w-md">
-                        {t('unified_services_desc', 'Select a service below for New Registration, Annual Card Renewal, or Member Statement Submission.')}
+                        {t('unified_services_desc', 'Select a service below for New Registration, Annual Card Renewal, or the Member Statement & Verification Form.')}
                       </p>
                     </div>
 
@@ -879,16 +879,16 @@ export default function LandingPage({
                               <FileSpreadsheet className="w-6 h-6 stroke-[2.2]" />
                             </div>
                             <span className="inline-flex bg-[#c9a227]/15 text-[#917112] border border-[#c9a227]/30 font-black text-[10px] sm:text-[11px] tracking-wider uppercase px-3 py-1 rounded-full shadow-2xs">
-                              {t('card_registry_badge', 'Verified Information Collection')}
+                              {t('card_registry_badge', 'Member records • Company verifies')}
                             </span>
                           </div>
 
                           <div className="space-y-2">
                             <h4 className="text-base sm:text-lg font-black text-[#1a2b5c] tracking-tight uppercase font-heading leading-snug">
-                              {t('card_registry_title', 'Member Statement Form')}
+                              {t('card_registry_title', 'Member Statement & Verification Form')}
                             </h4>
                             <p className="text-slate-600 text-xs sm:text-sm font-normal leading-relaxed">
-                              {t('card_registry_desc', 'This portal is designed to collect and verify financial information from members for planning, coordination, and support purposes.')}
+                              {t('card_registry_desc', 'Record the amount you paid and received, from memory. Company-appointed staff will check it against company records and record the correct figure.')}
                             </p>
                           </div>
                         </div>
@@ -901,7 +901,7 @@ export default function LandingPage({
                           }}
                           className="w-full mt-6 h-11 sm:h-12 rounded-xl text-xs font-black bg-gradient-to-r from-[#c9a227] via-[#d4ad2b] to-[#c9a227] hover:brightness-105 text-[#0c1836] transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-md hover:shadow-lg cursor-pointer border border-[#f5d77f]/40"
                         >
-                          <span>{t('card_registry_btn', 'Member Statement Form')}</span>
+                          <span>{t('card_registry_btn', 'Fill Statement & Verification Form')}</span>
                           <ChevronRight className="w-4 h-4" />
                         </Button>
                       </div>
@@ -2775,8 +2775,8 @@ export default function LandingPage({
                     {settings.verificationVideoUrl && (
                       <YouTubeVideoCard
                         url={settings.verificationVideoUrl}
-                        title={settings.verificationVideoTitle || 'Verification Form എങ്ങനെ പൂരിപ്പിക്കാം?'}
-                        description="Verification Form സംബന്ധിച്ച വിശദീകരണം കാണുക"
+                        title={settings.verificationVideoTitle || 'സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം എങ്ങനെ പൂരിപ്പിക്കാം?'}
+                        description="സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം സംബന്ധിച്ച വിശദീകരണം കാണുക"
                         buttonLabel="ഇതിനെക്കുറിച്ച് അറിയാൻ വീഡിയോ കാണുക"
                         compact
                       />
@@ -2788,7 +2788,7 @@ export default function LandingPage({
                           <Info className="w-5 h-5" />
                         </div>
                         <div>
-                          <h3 className="text-base font-semibold text-slate-900 leading-tight uppercase">Member Financial Information Registry</h3>
+                          <h3 className="text-base font-semibold text-slate-900 leading-tight uppercase">Member Statement & Verification Form</h3>
                           <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 mt-1">
                             <span className="inline-flex bg-[#1a2b5c]/5 text-[#1a2b5c] border border-[#1a2b5c]/10 font-bold text-[8px] tracking-wider uppercase px-2 py-0.5 rounded-[4px] shrink-0">
                               Verified Information Collection

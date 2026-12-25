@@ -110,7 +110,7 @@ export const getWAClaimMessage = (claim: {
   const penNum = typeof claim.totalPending === 'number' ? claim.totalPending : parseFloat(String(claim.totalPending || 0)) || (paidNum - recNum);
 
   return `പ്രിയ ${claim.userName},
-താങ്കളുടെ HCRS സ്റ്റേറ്റ്മെന്റ് ഫോം വിജയകരമായി സബ്മിറ്റ് ചെയ്തിരിക്കുന്നു.
+താങ്കളുടെ HCRS സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം വിജയകരമായി സബ്മിറ്റ് ചെയ്തിരിക്കുന്നു.
 
 ടോക്കൺ നമ്പർ: ${tokenDisplay}
 മെമ്പർ പേര്: ${claim.userName}

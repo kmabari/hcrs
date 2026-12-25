@@ -880,7 +880,7 @@ export const renderPersonCourtClaimPage = (
           <div class="fx-head-main">
             <div class="fx-org">HIGHRICH ONLINE SHOPPE PVT. LTD.</div>
             <div class="fx-meta"><b>CIN: U51909KL2019PTC060087 &nbsp;•&nbsp; COMPANY PAN: AABCH7706C &nbsp;•&nbsp; Reg. Office: TC9/3702/014, 2nd Floor,</b><br/>Kanimangalam Tower, Valapad, Thrissur - 680567, Kerala, India</div>
-            <div class="fx-title">CUSTOMER FINANCIAL STATEMENT &amp; VERIFICATION FORM</div>
+            <div class="fx-title">MEMBER STATEMENT &amp; VERIFICATION FORM</div>
           </div>
           <div class="fx-head-date">
             <div class="fx-label">STATEMENT DATE</div>
@@ -1350,7 +1350,7 @@ export const printCourtClaimReport = (claim: any, memberProfile?: any) => {
       <body>
         <div class="no-print screen-toolbar">
           <div class="toolbar-title">
-            <strong>Member Financial Information Registry</strong>
+            <strong>Member Statement & Verification Form</strong>
             <span>Official Record • ${name}</span>
           </div>
           <div class="toolbar-actions">
@@ -1799,7 +1799,7 @@ export const printCourtComboReport = (primaryMember: any, memberClaims: any[]) =
       <body>
         <div class="no-print screen-toolbar">
           <div class="toolbar-title">
-            <strong>Member Financial Information Registry</strong>
+            <strong>Member Statement & Verification Form</strong>
             <span>Official Statement Record (${totalCount} Pages) • ${primeName}</span>
           </div>
           <div class="toolbar-actions">
