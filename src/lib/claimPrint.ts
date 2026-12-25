@@ -5,6 +5,9 @@ import { html2canvasOklchOnClone } from './imageUtils';
 import { sanitizeMemberAddress } from './utils';
 import { toast } from 'sonner';
 import { fmtDate, fmtDateTime, fmtNum } from './format';
+
+// Wording for the company verification block. Placeholder until the company's advocate finalises it.
+export const VERIFICATION_NOTE = 'Verified against company records as available on 07.12.2023, without prejudice to the rights and contentions of the company in pending proceedings.';
 import { districtName as geoDistrictName, normalizeConstituency } from './geo';
 import { familyOrder, relationLabelOf } from './familySlots';
 
@@ -724,7 +727,7 @@ export const getCourtReportBaseStyles = (): string => `
   .fx-box.fx-gap { margin-right: 8px; }
   .fx-hint { font-size: 8px; color: #64748b; margin-top: 1px; }
   .fx-orange-rule { height: 4px; width: 33%; background: #f0952b; border-radius: 2px; margin: 3px 0 6px; }
-  .fx-amount { display: flex; align-items: center; gap: 10px; border: 1.5px solid #94a3b8; border-radius: 8px; padding: 7px 12px; margin-bottom: 5px; }
+  .fx-amount { display: flex; align-items: center; gap: 10px; border: 1.5px solid #94a3b8; border-radius: 8px; padding: 3px 12px; margin-bottom: 3px; }
   .fx-amount-label { flex: 1; font-size: 12px; font-weight: 900; }
   .fx-rs { font-size: 18px; font-weight: 900; color: #0b3a66; }
   .fx-amount-blue { background: #eef5fc; } .fx-amount-blue .fx-amount-label { color: #0070b3; }
@@ -875,6 +878,12 @@ export const renderPersonCourtClaimPage = (
   const consentLine = consentRec
     ? fxEsc(`Consent recorded online: ${fmtDateTime(consentRec.acceptedAt) || '-'} • Consent text ${consentRec.version || ''}${consentRec.filledBy ? ' • Filled by: ' + consentRec.filledBy : ''}`)
     : `Form submitted: ${fxEsc(fmtDate(claim.createdAt) || '-')} • അധിക നിബന്ധനകൾ: HCRS അംഗത്വ സമ്മതം പ്രകാരം`;
+  // Family forms: say whose household this belongs to and the relation.
+  const relText = String(claim.relationLabel || claim.relation || '').trim();
+  const mainName = String(userProf?.name || '').trim();
+  const familyLine = !isSelf
+    ? `<div style="font-size: 9px; font-weight: 800; color: #0f172a; margin: 1px 0 2px;">MAIN MEMBER: ${fxEsc(mainName || '-')}${primaryMobile ? ' (' + fxEsc(primaryMobile) + ')' : ''} &nbsp;•&nbsp; RELATION: ${fxEsc(relText || '-')}</div>`
+    : '';
   const cvNum = (n: any) => (cv && Number.isFinite(Number(n))) ? String(Math.round(Number(n))) : '';
   const cvTick = (on: boolean) => `<i class="fx-check${on ? ' on' : ''}">${on ? '✓' : ''}</i>`;
   const auditParts = cv?.auditDate ? String(cv.auditDate).split('-') : [];
@@ -886,8 +895,8 @@ export const renderPersonCourtClaimPage = (
         <div class="fx-topbar"><b></b><b></b><b></b><b></b></div>
         <div class="fx-head">
           <div class="fx-head-main">
-            <div class="fx-org">HIGHRICH ONLINE SHOPPE PVT. LTD.</div>
-            <div class="fx-meta"><b>CIN: U51909KL2019PTC060087 &nbsp;•&nbsp; COMPANY PAN: AABCH7706C &nbsp;•&nbsp; Reg. Office: TC9/3702/014, 2nd Floor,</b><br/>Kanimangalam Tower, Valapad, Thrissur - 680567, Kerala, India</div>
+            <div class="fx-org">HIGHRICH COMMUNITY REVIVAL SOCIETY</div>
+            <div class="fx-meta"><b>Registered Society, Thrissur &nbsp;•&nbsp; www.hcrs.in &nbsp;•&nbsp; Member Statement – Facilitation Record</b><br/>Prepared by HCRS for verification by Highrich Online Shoppe Pvt. Ltd. against its own records</div>
             <div class="fx-title">MEMBER STATEMENT &amp; VERIFICATION FORM</div>
           </div>
           <div class="fx-head-date">
@@ -897,16 +906,17 @@ export const renderPersonCourtClaimPage = (
           </div>
         </div>
         <div class="fx-to">TO: THE MANAGEMENT OF HIGHRICH ONLINE SHOPPE PVT. LTD.</div>
+        ${familyLine}
 
         <div class="fx-sec fx-sec-blue">1. CUSTOMER INFORMATION</div>
         <div class="fx-card fx-card-cyan fx-info">
           <div class="fx-info-left">
             <div class="fx-label">CUSTOMER / DECLARANT NAME:</div>
-            <div class="fx-lines fx-lines-2">${nameText}</div>
+            <div class="fx-lines fx-lines-1">${nameText}</div>
             <div class="fx-label">DISTRICT &amp; ASSEMBLY CONSTITUENCY:</div>
             <div class="fx-lines fx-lines-1">${distText}</div>
             <div class="fx-label">FULL RESIDENTIAL ADDRESS:</div>
-            <div class="fx-lines fx-lines-3">${addrText}</div>
+            <div class="fx-lines fx-lines-2">${addrText}</div>
           </div>
           <div class="fx-info-right">
             <div class="fx-label">REGISTERED MOBILE NUMBER</div>
@@ -938,7 +948,8 @@ export const renderPersonCourtClaimPage = (
             </div>
             <div class="fx-decl-sig">
               <div class="fx-label">CUSTOMER / DECLARANT SIGNATURE</div>
-              <div class="fx-sigline"><span>${nameText}</span></div>
+              <div class="fx-sigline"><span></span></div>
+              <div style="font-size: 8.5px; font-weight: 700; color: #334155; text-align: right; margin-top: 2px;">(${nameText || 'Name'})</div>
             </div>
           </div>
         </div>
@@ -948,15 +959,16 @@ export const renderPersonCourtClaimPage = (
           <div class="fx-orange-bar"></div>
           <div class="fx-vgrid">
             <div class="fx-vrow"><span class="fx-label">1. ADVANCE AMOUNT:</span>${fxBoxes(cvNum(cv?.advanceAmount), 10, { align: 'right', size: 'sm' })}</div>
-            <div class="fx-vrow"><span class="fx-label">3. FINAL NET BALANCE PAYABLE:</span>${fxBoxes(cvNum(cv?.finalNetBalance), 10, { align: 'right', size: 'sm' })}</div>
+            <div class="fx-vrow"><span class="fx-label">3. BALANCE AS PER COMPANY RECORDS:</span>${fxBoxes(cvNum(cv?.finalNetBalance), 10, { align: 'right', size: 'sm' })}</div>
             <div class="fx-vrow"><span class="fx-label">2. VERIFIED AMOUNT RECEIVED:</span>${fxBoxes(cvNum(cv?.returnReceived), 10, { align: 'right', size: 'sm' })}</div>
             <div class="fx-vrow"><span class="fx-label">4. BANK LEDGER FOLIO / UTR:</span>${fxBoxes(cv && cv.bankRef ? String(cv.bankRef) : '', 12, { size: 'sm' })}</div>
           </div>
           <div class="fx-checks">
             <span>${cvTick(cvOn)} RECORDS VERIFIED</span>
             <span>${cvTick(cvOn)} ACCOUNTS RECONCILED</span>
-            <span>${cvTick(cvOn)} PASSED FOR SETTLEMENT</span>
+            <span>${cvTick(cvOn)} VERIFIED WITH COMPANY RECORDS</span>
           </div>
+          <div style="font-size: 8.5px; font-weight: 700; color: #1e293b; margin: 4px 0 2px; font-style: italic;">${fxEsc(VERIFICATION_NOTE)}</div>
           <div class="fx-sigs">
             <div class="fx-sigbox fx-sigbox-blue">
               <div class="fx-sig-title">AUDITED &amp; RECONCILED BY</div>
@@ -970,6 +982,9 @@ export const renderPersonCourtClaimPage = (
               <div class="fx-auth">AUTHORIZED SIGNATORY</div>
             </div>
           </div>
+        </div>
+        <div style="font-size: 7.5px; color: #334155; margin-top: 3px; line-height: 1.25; text-align: center;">
+          Any amount, if paid, shall be paid only to the member's own bank account. &nbsp;•&nbsp; This is a facilitation record prepared by HCRS. It is not a court document, not a guarantee of payment, and creates no new liability.
         </div>
       </div>
     </div>
