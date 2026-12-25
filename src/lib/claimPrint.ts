@@ -1298,6 +1298,25 @@ export const renderPersonFullAdminClaimPage = (
   `;
 };
 
+
+/**
+ * Print target in the SAME page (hidden iframe) instead of a blank new window.
+ * New blank windows show an empty "about:blank" page in Android in-app browsers / Firefox,
+ * and are blocked as pop-ups elsewhere.
+ */
+export const openPrintTarget = (): Window | null => {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(frame);
+  const w = frame.contentWindow;
+  if (!w) { frame.remove(); return null; }
+  const remove = () => { if (frame.parentNode) frame.parentNode.removeChild(frame); };
+  w.addEventListener('afterprint', () => setTimeout(remove, 1500));
+  setTimeout(remove, 10 * 60 * 1000);
+  return w;
+};
+
 /**
  * Print Court Claim Report (Single person or individual claim)
  */
@@ -1306,7 +1325,7 @@ export const printCourtClaimReport = (claim: any, memberProfile?: any) => {
   const tokenDisplay = claim.tokenNo ?? claim.serialNo ?? 'N/A';
   const name = claim.userName || claim.claimantName || claim.name || claim.spouseName || claim.parentName || claim.childName || (claim.relation === 'Self' ? memberProfile?.name : '') || memberProfile?.name || 'Member';
 
-  const printWin = window.open('', '_blank');
+  const printWin = openPrintTarget();
   if (!printWin) {
     alert('Please allow popups to print the report.');
     return;
@@ -1754,7 +1773,7 @@ export const printCourtComboReport = (primaryMember: any, memberClaims: any[]) =
   const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
 
-  const printWin = window.open('', '_blank');
+  const printWin = openPrintTarget();
   if (!printWin) {
     alert('Please allow popups to print the report.');
     return;
@@ -1918,6 +1937,34 @@ export const printCourtComboReport = (primaryMember: any, memberClaims: any[]) =
 /**
  * Generate Multi-page or Single-page high-quality A4 PDF Document
  */
+
+/**
+ * Render PDF pages inside an isolated off-screen iframe.
+ * html2canvas clones the WHOLE document of the element it captures; on the admin page
+ * (hundreds of rows) that made phones hang on "Generating PDF". In a tiny iframe it only
+ * clones the A4 page itself.
+ */
+const mountInIsolatedFrame = async (container: HTMLElement): Promise<() => void> => {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:820px;height:1200px;border:0;opacity:0;pointer-events:none;';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument!;
+  doc.open();
+  doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#ffffff;"></body></html>');
+  doc.close();
+  container.style.position = 'static';
+  container.style.opacity = '1';
+  container.style.zIndex = 'auto';
+  doc.body.appendChild(container);
+  try {
+    const fontsReady = (doc as any).fonts?.ready;
+    if (fontsReady) await Promise.race([fontsReady, new Promise(r => setTimeout(r, 4000))]);
+  } catch { /* ignore */ }
+  await new Promise(r => setTimeout(r, 150));
+  return () => { if (frame.parentNode) frame.parentNode.removeChild(frame); };
+};
+
 export const generateCourtComboPdf = async (primaryMember: any, memberClaims: any[]) => {
   // Support flexible argument order: (claims, memberProfile) or (memberProfile, claims)
   let profile = primaryMember;
@@ -1953,8 +2000,8 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
   const primeName = totalCount === 1 ? singleName : (profile?.name || cleanClaims[0]?.userName || 'Member');
   const safeName = primeName.replace(/[^a-zA-Z0-9]/g, '_');
   const fileName = totalCount === 1
-    ? `Consignment_Advance_Refund_Form_${safeName}.pdf`
-    : `Consignment_Advance_Refund_Form_${safeName}_Combo_${totalCount}P.pdf`;
+    ? `HCRS_Member_Statement_${safeName}.pdf`
+    : `HCRS_Member_Statement_${safeName}_Family_${totalCount}P.pdf`;
 
   const totalPaid = cleanClaims.reduce((sum, c) => sum + (Number(c.totalPaid) || 0), 0);
   const totalReceived = cleanClaims.reduce((sum, c) => sum + (Number(c.totalReceived) || 0), 0);
@@ -2017,7 +2064,7 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
   }).join('');
   container.appendChild(wrapper);
 
-  document.body.appendChild(container);
+  const unmountFrame = await mountInIsolatedFrame(container);
 
   try {
     // Give browser time to settle DOM & web fonts
@@ -2074,9 +2121,7 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
       firstToken
     };
   } finally {
-    if (document.body.contains(container)) {
-      document.body.removeChild(container);
-    }
+    unmountFrame();
   }
 };
 
@@ -2222,7 +2267,7 @@ export const printFullAdminClaimReport = (claim: any, memberProfile?: any) => {
   const tokenDisplay = claim.tokenNo ?? claim.serialNo ?? 'N/A';
   const name = claim.userName || memberProfile?.name || 'Member';
 
-  const printWin = window.open('', '_blank');
+  const printWin = openPrintTarget();
   if (!printWin) {
     alert('Please allow popups to print the report.');
     return;
@@ -2266,7 +2311,7 @@ export const printFullAdminComboReport = (primaryMember: any, memberClaims: any[
   const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
 
-  const printWin = window.open('', '_blank');
+  const printWin = openPrintTarget();
   if (!printWin) {
     alert('Please allow popups to print the report.');
     return;
@@ -2377,7 +2422,7 @@ export const generateFullAdminComboPdf = async (primaryMember: any, memberClaims
   }).join('');
   container.appendChild(wrapper);
 
-  document.body.appendChild(container);
+  const unmountFrame = await mountInIsolatedFrame(container);
 
   try {
     await new Promise(r => setTimeout(r, 250));
@@ -2426,9 +2471,7 @@ export const generateFullAdminComboPdf = async (primaryMember: any, memberClaims
       firstToken
     };
   } finally {
-    if (document.body.contains(container)) {
-      document.body.removeChild(container);
-    }
+    unmountFrame();
   }
 };
 
@@ -2527,7 +2570,7 @@ export const downloadAllClaimsPdf = async (
   container.appendChild(styleEl);
   const slot = document.createElement('div');
   container.appendChild(slot);
-  document.body.appendChild(container);
+  const unmountFrame = await mountInIsolatedFrame(container);
 
   const label = (options.fileLabel || (kind === 'admin' ? 'Admin_Full_Records' : 'Court_Claim_Forms')).replace(/[^A-Za-z0-9_-]/g, '_');
   const date = new Date().toISOString().slice(0, 10);
@@ -2581,7 +2624,7 @@ export const downloadAllClaimsPdf = async (
       }
     }
   } finally {
-    if (document.body.contains(container)) document.body.removeChild(container);
+    unmountFrame();
   }
   return { files: filesWritten, pages: list.length };
 };
