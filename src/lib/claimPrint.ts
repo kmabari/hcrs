@@ -1891,6 +1891,33 @@ export const printCourtComboReport = (primaryMember: any, memberClaims: any[]) =
 /**
  * Generate Multi-page or Single-page high-quality A4 PDF Document
  */
+/**
+ * Render PDF pages inside an isolated off-screen iframe.
+ * html2canvas clones the WHOLE document of the element it captures; on the admin page
+ * (hundreds of rows) that made phones hang on "Generating PDF". In a tiny iframe it only
+ * clones the A4 page itself.
+ */
+const mountInIsolatedFrame = async (container: HTMLElement): Promise<() => void> => {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:820px;height:1200px;border:0;opacity:0;pointer-events:none;';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument!;
+  doc.open();
+  doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#ffffff;"></body></html>');
+  doc.close();
+  container.style.position = 'static';
+  container.style.opacity = '1';
+  container.style.zIndex = 'auto';
+  doc.body.appendChild(container);
+  try {
+    const fontsReady = (doc as any).fonts?.ready;
+    if (fontsReady) await Promise.race([fontsReady, new Promise(r => setTimeout(r, 4000))]);
+  } catch { /* ignore */ }
+  await new Promise(r => setTimeout(r, 150));
+  return () => { if (frame.parentNode) frame.parentNode.removeChild(frame); };
+};
+
 export const generateCourtComboPdf = async (primaryMember: any, memberClaims: any[]) => {
   // Support flexible argument order: (claims, memberProfile) or (memberProfile, claims)
   let profile = primaryMember;
@@ -1989,7 +2016,7 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
   }).join('');
   container.appendChild(wrapper);
 
-  document.body.appendChild(container);
+  const unmountFrame = await mountInIsolatedFrame(container);
 
   try {
     // Give browser time to settle DOM & web fonts
@@ -2046,9 +2073,7 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
       firstToken
     };
   } finally {
-    if (document.body.contains(container)) {
-      document.body.removeChild(container);
-    }
+    unmountFrame();
   }
 };
 
@@ -2365,7 +2390,7 @@ export const generateFullAdminComboPdf = async (primaryMember: any, memberClaims
   }).join('');
   container.appendChild(wrapper);
 
-  document.body.appendChild(container);
+  const unmountFrame = await mountInIsolatedFrame(container);
 
   try {
     await new Promise(r => setTimeout(r, 250));
@@ -2414,9 +2439,7 @@ export const generateFullAdminComboPdf = async (primaryMember: any, memberClaims
       firstToken
     };
   } finally {
-    if (document.body.contains(container)) {
-      document.body.removeChild(container);
-    }
+    unmountFrame();
   }
 };
 
@@ -2515,7 +2538,7 @@ export const downloadAllClaimsPdf = async (
   container.appendChild(styleEl);
   const slot = document.createElement('div');
   container.appendChild(slot);
-  document.body.appendChild(container);
+  const unmountFrame = await mountInIsolatedFrame(container);
 
   const label = (options.fileLabel || (kind === 'admin' ? 'Admin_Full_Records' : 'Court_Claim_Forms')).replace(/[^A-Za-z0-9_-]/g, '_');
   const date = new Date().toISOString().slice(0, 10);
@@ -2569,7 +2592,7 @@ export const downloadAllClaimsPdf = async (
       }
     }
   } finally {
-    if (document.body.contains(container)) document.body.removeChild(container);
+    unmountFrame();
   }
   return { files: filesWritten, pages: list.length };
 };
