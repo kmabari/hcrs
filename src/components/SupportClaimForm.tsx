@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { fmtDate, fmtId, fmtNum } from '../lib/format';
 import { DistrictSelect, ConstituencySelect } from './GeoSelect';
-import { normalizeDistrict, normalizeConstituency, constituenciesFor } from '../lib/geo';
+import { normalizeDistrict, normalizeConstituency, constituenciesFor, districtLabel } from '../lib/geo';
 import { type ChildSlot, CHILD_SLOTS, isChildRelation, childGenderKnown, childRelOf, childSlotNo, childSlotKey, childSlotFormNo, childSlotMl, childSlotEn } from '../lib/familySlots';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
 import { motion, AnimatePresence } from 'motion/react';
@@ -53,6 +53,22 @@ import { collection, addDoc, query, where, getDocs, doc, serverTimestamp, update
 import { subscribeToOrgSettings, OrgSettings, defaultSettings } from '@/src/lib/cms';
 import { printCourtComboReport, printCourtClaimReport, shareCourtComboPdf, downloadCourtComboPdf, getCourtComboHtml, getSingleCourtClaimHtml } from '../lib/claimPrint';
 import { sendWAClaimMessage } from '../lib/whatsapp';
+
+
+// v5: Self form location comes from the member profile and is shown read-only,
+// so the form, print and district counts always agree. Change it in the profile.
+function ProfileLockedValue({ value }: { value: string }) {
+  return (
+    <div className="space-y-1">
+      <div className="h-10 flex items-center px-3 border border-slate-200 rounded-xl font-bold bg-slate-100 text-xs sm:text-sm text-slate-800 shadow-2xs select-text">
+        {value}
+      </div>
+      <p className="text-[10px] sm:text-[11px] font-bold text-emerald-700">
+        ✓ പ്രൊഫൈലിൽ നിന്ന് • മാറ്റണമെങ്കിൽ പ്രൊഫൈൽ എഡിറ്റ് ചെയ്യുക (From profile)
+      </p>
+    </div>
+  );
+}
 import { sanitizeMemberAddress } from '@/src/lib/utils';
 
 interface CategoryDetail {
@@ -894,6 +910,33 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
   const [customerConstituency, setCustomerConstituency] = useState(user?.assemblyConstituency || user?.constituency || (user as any)?.assembly || (user as any)?.mandalam || (user as any)?.ward || '');
   const [customerPostOffice, setCustomerPostOffice] = useState(user?.postOffice || (user as any)?.po || '');
   const [customerPincode, setCustomerPincode] = useState(user?.pincode || (user as any)?.pin || (user as any)?.postalCode || '');
+
+  // v5: profile-locked location for the Self form (valid profile value → read-only)
+  const profileLoc = useMemo(() => {
+    const u: any = user || {};
+    const rawD = u.district || u.userDistrict || '';
+    const d = normalizeDistrict(rawD);
+    const rawC = u.assemblyConstituency || u.constituency || u.assembly || u.mandalam || '';
+    const c = d && d !== 'OUT' ? normalizeConstituency(rawC, d) : String(rawC || '').trim();
+    const cOk = !!c && (d === 'OUT' || constituenciesFor(d).includes(c));
+    const po = String(u.postOffice || u.po || '').trim();
+    const pin = String(u.pincode || u.pin || u.postalCode || '').replace(/\D/g, '');
+    const addr = sanitizeMemberAddress(u.houseName || u.house || u.address || u.residentialAddress || '');
+    return {
+      district: d, districtLocked: !!d,
+      constituency: c, constituencyLocked: !!d && cOk,
+      postOffice: po, postOfficeLocked: !!po,
+      pincode: pin, pincodeLocked: /^\d{6}$/.test(pin),
+      address: addr, addressLocked: !!String(addr || '').trim(),
+    };
+  }, [user]);
+  useEffect(() => {
+    if (profileLoc.districtLocked && customerDistrict !== profileLoc.district) setCustomerDistrict(profileLoc.district);
+    if (profileLoc.constituencyLocked && customerConstituency !== profileLoc.constituency) setCustomerConstituency(profileLoc.constituency);
+    if (profileLoc.postOfficeLocked && customerPostOffice !== profileLoc.postOffice) setCustomerPostOffice(profileLoc.postOffice);
+    if (profileLoc.pincodeLocked && customerPincode !== profileLoc.pincode) setCustomerPincode(profileLoc.pincode);
+    if (profileLoc.addressLocked && customerAddress !== profileLoc.address) setCustomerAddress(profileLoc.address);
+  }, [profileLoc, customerDistrict, customerConstituency, customerPostOffice, customerPincode, customerAddress]);
   const [customerPan, setCustomerPan] = useState(user?.panNumber || (user as any)?.pan || '');
   // Auto-filled Declaration Place (Post Office -> District -> Fallback)
   const initialAutoPlace = (user?.postOffice || (user as any)?.po || user?.district || (user as any)?.userDistrict || (user as any)?.place || (user as any)?.location || '').trim();
@@ -4338,6 +4381,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     required
                     error={validationErrors['customerDistrict']}
                   >
+                    {profileLoc.districtLocked ? (
+                      <ProfileLockedValue value={districtLabel(profileLoc.district)} />
+                    ) : (
+                    <>
                     <DistrictSelect
                       value={customerDistrict}
                       invalid={!!validationErrors['customerDistrict']}
@@ -4348,6 +4395,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         if (v !== prevD && !constituenciesFor(v).includes(normalizeConstituency(customerConstituency, v))) handleCustomerConstituencyChange('');
                       }}
                     />
+                    </>
+                    )}
                   </FormFieldBox>
 
                   {/* Assembly Constituency Column */}
@@ -4359,6 +4408,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     required
                     error={validationErrors['customerConstituency']}
                   >
+                    {profileLoc.constituencyLocked ? (
+                      <ProfileLockedValue value={profileLoc.constituency} />
+                    ) : (
+                    <>
                     <ConstituencySelect
                       district={customerDistrict}
                       value={customerConstituency}
@@ -4368,6 +4421,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         clearFieldError('customerConstituency');
                       }}
                     />
+                    </>
+                    )}
                   </FormFieldBox>
 
                   {/* Post Office Column */}
@@ -4379,6 +4434,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     required
                     error={validationErrors['customerPostOffice']}
                   >
+                    {profileLoc.postOfficeLocked ? (
+                      <ProfileLockedValue value={profileLoc.postOffice} />
+                    ) : (
+                    <>
                     <Input 
                       value={customerPostOffice} 
                       onChange={(e) => {
@@ -4388,6 +4447,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       placeholder={tPlaceholder('Post Office', 'പോസ്റ്റ് ഓഫീസ്')}
                       className={`h-10 border ${validationErrors['customerPostOffice'] ? 'border-rose-500 bg-rose-50/50' : 'border-slate-300'} rounded-xl font-bold bg-white focus:bg-white focus:border-slate-700 text-xs sm:text-sm text-slate-900 shadow-2xs`}
                     />
+                    </>
+                    )}
                   </FormFieldBox>
 
                   {/* PIN Code Column */}
@@ -4399,6 +4460,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     required
                     error={validationErrors['customerPincode']}
                   >
+                    {profileLoc.pincodeLocked ? (
+                      <ProfileLockedValue value={profileLoc.pincode} />
+                    ) : (
+                    <>
                     <Input 
                       value={customerPincode} 
                       onChange={(e) => {
@@ -4409,6 +4474,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       maxLength={6}
                       className={`h-10 border ${validationErrors['customerPincode'] ? 'border-rose-500 bg-rose-50/50' : 'border-slate-300'} rounded-xl font-bold bg-white focus:bg-white focus:border-slate-700 text-xs sm:text-sm text-slate-900 font-mono shadow-2xs`}
                     />
+                    </>
+                    )}
                   </FormFieldBox>
 
                   {/* Full Address Column */}
@@ -4421,6 +4488,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     error={validationErrors['customerAddress']}
                     className="md:col-span-2"
                   >
+                    {profileLoc.addressLocked ? (
+                      <ProfileLockedValue value={profileLoc.address} />
+                    ) : (
+                    <>
                     <Input 
                       value={customerAddress} 
                       onChange={(e) => {
@@ -4430,6 +4501,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       placeholder={tPlaceholder('House Name, Street, Locality', 'വീട്ടുപേര്, സ്ഥലം, ലൊക്കാലിറ്റി')}
                       className={`h-10 border ${validationErrors['customerAddress'] ? 'border-rose-500 bg-rose-50/50' : 'border-slate-300'} rounded-xl font-bold bg-white focus:bg-white focus:border-indigo-600 text-xs sm:text-sm text-slate-900 shadow-2xs`}
                     />
+                    </>
+                    )}
                   </FormFieldBox>
                 </div>
               </CardContent>
