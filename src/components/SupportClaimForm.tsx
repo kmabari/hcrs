@@ -660,6 +660,23 @@ const CompanyPaymentSection = ({
 const pickBestClaim = (list: any[]) => list.length <= 1 ? list[0] : [...list].sort((a, b) =>
   (b?.companyVerification ? 1 : 0) - (a?.companyVerification ? 1 : 0) || (Number(b?.totalPaid) || 0) - (Number(a?.totalPaid) || 0))[0];
 
+/** v5: up to 2 sons + 2 daughters (forms 4–7). Old docs have no childSlot → slot 1; relation 'Child' (no gender) → first son slot, labelled മകൻ/മകൾ. */
+type ChildSlot = { rel: 'Son' | 'Daughter'; n: 1 | 2 };
+const CHILD_SLOTS: ChildSlot[] = [{ rel: 'Son', n: 1 }, { rel: 'Son', n: 2 }, { rel: 'Daughter', n: 1 }, { rel: 'Daughter', n: 2 }];
+const isChildRelation = (r: any) => ['son', 'daughter', 'child', 'മകൻ', 'മകൾ', 'മക്കൾ', 'മകൻ/മകൾ'].includes(String(r ?? '').trim().toLowerCase());
+const childGenderKnown = (c: any) => ['Son', 'Daughter'].includes(String(c?.relation ?? '').trim()) || /^(f|female|m|male)$/i.test(String(c?.gender ?? '').trim()) || ['മകൻ', 'മകൾ'].includes(String(c?.relation ?? '').trim());
+const childRelOf = (c: any): 'Son' | 'Daughter' => {
+  const r = String(c?.relation ?? '').trim();
+  if (r === 'Son' || r === 'മകൻ') return 'Son';
+  if (r === 'Daughter' || r === 'മകൾ') return 'Daughter';
+  return /^(f|female)$/i.test(String(c?.gender ?? '').trim()) ? 'Daughter' : 'Son';
+};
+const childSlotNo = (c: any): 1 | 2 => (Number(c?.childSlot) === 2 ? 2 : 1);
+const childSlotKey = (s: ChildSlot) => `${s.rel}${s.n}`;
+const childSlotFormNo = (s: ChildSlot) => (s.rel === 'Son' ? 3 + s.n : 5 + s.n);
+const childSlotMl = (s: ChildSlot) => `${s.rel === 'Son' ? 'മകൻ' : 'മകൾ'} ${s.n}`;
+const childSlotEn = (s: ChildSlot) => `${s.rel} ${s.n}`;
+
 /** PAN: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F). */
 const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const normPan = (v: any) => String(v ?? '').replace(/\s/g, '').toUpperCase();
@@ -736,6 +753,12 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
   const [editingSpouse, setEditingSpouse] = useState(false);
   const [editingParent, setEditingParent] = useState(false);
   const [editingChild, setEditingChild] = useState(false);
+  const [activeChildSlot, setActiveChildSlot] = useState<ChildSlot>({ rel: 'Son', n: 1 });
+  const childSlotTouched = React.useRef(false);
+  // v5: main member confirms each family member was informed and agreed (mandatory per family form)
+  const [spouseFamilyConsent, setSpouseFamilyConsent] = useState(false);
+  const [parentFamilyConsent, setParentFamilyConsent] = useState(false);
+  const [childFamilyConsent, setChildFamilyConsent] = useState(false);
 
   // 1. Claimant State - Self
   const [selfSelected, setSelfSelected] = useState(true);
@@ -1154,14 +1177,37 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
   // Computed booleans for already submitted slots
   const hasSelf = useMemo(() => submittedClaims.some(c => c.relation === 'Self'), [submittedClaims]);
   const hasParent = useMemo(() => submittedClaims.some(c => ['Mother', 'Father'].includes(c.relation)), [submittedClaims]);
-  const hasChild = useMemo(() => submittedClaims.some(c => ['Son', 'Daughter'].includes(c.relation)), [submittedClaims]);
   const hasSpouse = useMemo(() => submittedClaims.some(c => ['Wife', 'Husband'].includes(c.relation)), [submittedClaims]);
 
   // Exact claim document lookups
   const selfClaim = useMemo(() => pickBestClaim(submittedClaims.filter(c => c.relation === 'Self')), [submittedClaims]);
   const spouseClaim = useMemo(() => pickBestClaim(submittedClaims.filter(c => ['Wife', 'Husband'].includes(c.relation))), [submittedClaims]);
   const parentClaim = useMemo(() => pickBestClaim(submittedClaims.filter(c => ['Mother', 'Father'].includes(c.relation))), [submittedClaims]);
-  const childClaim = useMemo(() => pickBestClaim(submittedClaims.filter(c => ['Son', 'Daughter'].includes(c.relation))), [submittedClaims]);
+  // v5: children are 4 slots (Son 1/2, Daughter 1/2); the child editor below works on one slot at a time.
+  const childClaims = useMemo(() => submittedClaims.filter(c => isChildRelation(c.relation)), [submittedClaims]);
+  const claimForChildSlot = (slot: ChildSlot) => pickBestClaim(childClaims.filter(c => childRelOf(c) === slot.rel && childSlotNo(c) === slot.n));
+  const childClaim = useMemo(() => claimForChildSlot(activeChildSlot), [childClaims, activeChildSlot]);
+  const hasChild = !!childClaim;
+  // First load: open the slot of an existing child form (if any) so old single-child records show straight away.
+  useEffect(() => {
+    if (childSlotTouched.current || childClaim || childClaims.length === 0) return;
+    const first = childClaims[0];
+    setActiveChildSlot({ rel: childRelOf(first), n: childSlotNo(first) });
+  }, [childClaims]);
+  const resetChildEditor = (slot: ChildSlot) => {
+    setChildRelation(slot.rel); setChildName(''); setChildMobile(''); setChildHighrichId(''); setChildSponsorName(''); setChildSponsorMobile('');
+    setChildCategories([]); setChildOtherCategory(''); setChildCategoryDetails({}); setChildNoBreakup(false);
+    setChildTotalPaid(0); setChildTotalReceived(0); setChildTotalPending(0); setChildNotes(''); setChildSerialNo(''); setChildPan('');
+    setChildPaymentDate(''); setChildTransactionRef(''); setChildJoiningDate('');
+  };
+  const switchChildSlot = (slot: ChildSlot) => {
+    childSlotTouched.current = true;
+    setActiveChildSlot(slot);
+    setEditingChild(false);
+    setChildSelected(false);
+    setChildFamilyConsent(false);
+    resetChildEditor(slot);
+  };
 
   // Active continuous auto-sync from Main Applicant to secondary forms (Spouse, Parent, Child)
   useEffect(() => {
@@ -1620,7 +1666,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         
         const hasSelfDb = docsList.some(c => c.relation === 'Self');
         const hasParentDb = docsList.some(c => ['Mother', 'Father'].includes(c.relation));
-        const hasChildDb = docsList.some(c => ['Son', 'Daughter'].includes(c.relation));
+        const hasChildDb = CHILD_SLOTS.every(slot => docsList.some(c => isChildRelation(c.relation) && childRelOf(c) === slot.rel && childSlotNo(c) === slot.n));
         const hasSpouseDb = docsList.some(c => ['Wife', 'Husband'].includes(c.relation));
         
         // Auto-extract address and key profile fields from existing Self claim
@@ -1990,27 +2036,43 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     return { active: false, isSubmitted: false, paid: 0, rec: 0, pending: 0, name: '', relation: 'Child' };
   }, [hasChild, editingChild, childClaim, childSelected, childTotalPaid, childTotalReceived, childTotalPending, childName, childRelation]);
 
+  // Submitted forms of the other child slots (not open in the editor) also count in the household totals (information only, no netting).
+  const otherChildTotals = useMemo(() => {
+    const t = { paid: 0, rec: 0, pending: 0 };
+    CHILD_SLOTS.forEach(slot => {
+      if (slot.rel === activeChildSlot.rel && slot.n === activeChildSlot.n) return;
+      const c = claimForChildSlot(slot);
+      if (!c) return;
+      const paid = Number(c.totalPaid) || 0; const rec = Number(c.totalReceived) || 0;
+      t.paid += paid; t.rec += rec; t.pending += Number(c.totalPending !== undefined ? c.totalPending : (paid - rec)) || 0;
+    });
+    return t;
+  }, [childClaims, activeChildSlot]);
+
   // Combined Totals for visual feedback
   const combinedTotalPaid = useMemo(() => {
     return (effectiveSelfTotals.active ? effectiveSelfTotals.paid : 0) +
            (effectiveSpouseTotals.active ? effectiveSpouseTotals.paid : 0) +
            (effectiveParentTotals.active ? effectiveParentTotals.paid : 0) +
-           (effectiveChildTotals.active ? effectiveChildTotals.paid : 0);
-  }, [effectiveSelfTotals, effectiveSpouseTotals, effectiveParentTotals, effectiveChildTotals]);
+           (effectiveChildTotals.active ? effectiveChildTotals.paid : 0) +
+           otherChildTotals.paid;
+  }, [effectiveSelfTotals, effectiveSpouseTotals, effectiveParentTotals, effectiveChildTotals, otherChildTotals]);
 
   const combinedTotalReceived = useMemo(() => {
     return (effectiveSelfTotals.active ? effectiveSelfTotals.rec : 0) +
            (effectiveSpouseTotals.active ? effectiveSpouseTotals.rec : 0) +
            (effectiveParentTotals.active ? effectiveParentTotals.rec : 0) +
-           (effectiveChildTotals.active ? effectiveChildTotals.rec : 0);
-  }, [effectiveSelfTotals, effectiveSpouseTotals, effectiveParentTotals, effectiveChildTotals]);
+           (effectiveChildTotals.active ? effectiveChildTotals.rec : 0) +
+           otherChildTotals.rec;
+  }, [effectiveSelfTotals, effectiveSpouseTotals, effectiveParentTotals, effectiveChildTotals, otherChildTotals]);
 
   const combinedTotalPending = useMemo(() => {
     return (effectiveSelfTotals.active ? effectiveSelfTotals.pending : 0) +
            (effectiveSpouseTotals.active ? effectiveSpouseTotals.pending : 0) +
            (effectiveParentTotals.active ? effectiveParentTotals.pending : 0) +
-           (effectiveChildTotals.active ? effectiveChildTotals.pending : 0);
-  }, [effectiveSelfTotals, effectiveSpouseTotals, effectiveParentTotals, effectiveChildTotals]);
+           (effectiveChildTotals.active ? effectiveChildTotals.pending : 0) +
+           otherChildTotals.pending;
+  }, [effectiveSelfTotals, effectiveSpouseTotals, effectiveParentTotals, effectiveChildTotals, otherChildTotals]);
 
   const getPriorityForPerson = (pref: string, hardships: string[]) => {
     const isEmerg = (hardships || []).some(h => ['bank', 'crisis', 'medical'].includes(h));
@@ -2087,6 +2149,12 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     } else if (relKey === 'Mother' || relKey === 'Father' || relKey === 'Parent' || relKey === parentRelation || parentClaim?.relation === relKey) {
       name = parentClaim?.userName || parentName;
       relationLabel = (parentClaim?.relation || parentRelation) === 'Mother' ? "അമ്മ (Mother)" : "അച്ഛൻ (Father)";
+    } else if (/^(Son|Daughter)[12]$/.test(relKey)) {
+      const slot: ChildSlot = { rel: relKey.startsWith('Son') ? 'Son' : 'Daughter', n: relKey.endsWith('2') ? 2 : 1 };
+      const c = claimForChildSlot(slot);
+      const isActive = slot.rel === activeChildSlot.rel && slot.n === activeChildSlot.n;
+      name = c?.userName || (isActive ? childName : '');
+      relationLabel = `${childSlotMl(slot)} (${childSlotEn(slot)})`;
     } else if (relKey === 'Son' || relKey === 'Daughter' || relKey === 'Child' || relKey === childRelation || childClaim?.relation === relKey) {
       name = childClaim?.userName || childName;
       relationLabel = (childClaim?.relation || childRelation) === 'Son' ? "മകൻ (Son)" : "മകൾ (Daughter)";
@@ -2180,7 +2248,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
       if (!shouldProcessSelf) savedOthers.push(norm(selfClaim?.individualMobile || customerMobile || user?.mobile));
       if (!shouldProcessSpouse && spouseClaim) savedOthers.push(norm(spouseClaim.individualMobile));
       if (!shouldProcessParent && parentClaim) savedOthers.push(norm(parentClaim.individualMobile));
-      if (!shouldProcessChild && childClaim) savedOthers.push(norm(childClaim.individualMobile));
+      childClaims.forEach(c => { if (!(shouldProcessChild && childClaim && c.id === childClaim.id)) savedOthers.push(norm(c.individualMobile)); });
       const seenMob = new Set(savedOthers.filter(m => m.length === 10));
       for (const e of entries) {
         if (e.mob.length !== 10) continue;
@@ -2799,8 +2867,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           currentTokenOffset++;
           tokenVal = `${prefix}-${baseTokenNo + currentTokenOffset}`;
         }
-        const relType = childRelation || 'Child';
-        assignedTokens[relType] = tokenVal;
+        assignedTokens[childSlotKey(activeChildSlot)] = tokenVal;
         const ownChildMob = childMobile.trim();
         const effectiveChildAddr = sanitizeMemberAddress(childAddress) || effectiveMainAddress;
         const effectiveChildDist = childDistrict || effectiveMainDistrict;
@@ -2818,8 +2885,9 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           memberMobile: ownChildMob || customerMobile || user.mobile || '',
           individualMobile: ownChildMob || '',
           childMobile: ownChildMob || '',
-          relation: childRelation,
-          relationLabel: childRelation === 'Son' ? 'മകൻ (Son)' : 'മകൾ (Daughter)',
+          relation: activeChildSlot.rel,
+          childSlot: activeChildSlot.n,
+          relationLabel: `${childSlotMl(activeChildSlot)} (${childSlotEn(activeChildSlot)})`,
           userName: childName,
           name: childName,
           claimantName: childName,
@@ -2898,7 +2966,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
       const hasSelfDb = fullUpdatedClaimsList.some(c => c.relation === 'Self');
       const hasParentDb = fullUpdatedClaimsList.some(c => ['Mother', 'Father'].includes(c.relation));
-      const hasChildDb = fullUpdatedClaimsList.some(c => ['Son', 'Daughter'].includes(c.relation));
+      const hasChildDb = CHILD_SLOTS.every(slot => fullUpdatedClaimsList.some(c => isChildRelation(c.relation) && childRelOf(c) === slot.rel && childSlotNo(c) === slot.n));
       const hasSpouseDb = fullUpdatedClaimsList.some(c => ['Wife', 'Husband'].includes(c.relation));
       if (hasSelfDb && hasParentDb && hasChildDb && hasSpouseDb) {
         setAlreadySubmitted(true);
@@ -3043,8 +3111,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               <span className="text-sm sm:text-base shrink-0">ℹ️</span>
               <p>
                 {t(
-                  'Notice: The answers to these questions are strictly for internal administrative follow-up and priority assessment. These answers will NOT appear in the official advocate-final court statement / print form.',
-                  'ശ്രദ്ധിക്കുക: ഈ ചോദ്യങ്ങൾക്കുള്ള ഉത്തരങ്ങൾ അഡ്മിൻ ഇന്റേണൽ ഫോളോ-അപ്പിനും മുൻഗണനാ പരിശോധനയ്ക്കും മാത്രമുള്ളതാണ്. ഈ വിവരങ്ങൾ ഔദ്യോഗിക കോർട്ട് / അഡ്വക്കേറ്റ് സ്റ്റേറ്റ്‌മെന്റിൽ (Official Advocate-Final Court Statement) രേഖപ്പെടുത്തില്ല.'
+                  'Notice: The answers to these questions are strictly for internal administrative follow-up and priority assessment. These answers will NOT appear in the printable member statement.',
+                  'ശ്രദ്ധിക്കുക: ഈ ചോദ്യങ്ങൾക്കുള്ള ഉത്തരങ്ങൾ അഡ്മിൻ ഇന്റേണൽ ഫോളോ-അപ്പിനും മുൻഗണനാ പരിശോധനയ്ക്കും മാത്രമുള്ളതാണ്. ഈ വിവരങ്ങൾ അംഗത്തിന്റെ പ്രിന്റ് ചെയ്യാവുന്ന സ്റ്റേറ്റ്മെന്റിൽ (Printable Member Statement) രേഖപ്പെടുത്തില്ല.'
                 )}
               </p>
             </div>
@@ -3490,8 +3558,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   claim.relation === 'Self' ? 'സ്വന്തം' :
                   claim.relation === 'Mother' ? 'അമ്മ' :
                   claim.relation === 'Father' ? 'അച്ഛൻ' :
-                  claim.relation === 'Son' ? 'മകൻ' :
-                  claim.relation === 'Daughter' ? 'മകൾ' :
+                  isChildRelation(claim.relation) ? (childGenderKnown(claim) ? childSlotMl({ rel: childRelOf(claim), n: childSlotNo(claim) }) : 'മകൻ/മകൾ') :
                   claim.relation === 'Wife' ? 'ഭാര്യ' :
                   claim.relation === 'Husband' ? 'ഭർത്താവ്' : (claim.relation || `പേജ് ${idx + 1}`);
                 return (
@@ -3597,7 +3664,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
       return count;
     })();
 
-    const remainingSlots = 4 - totalFilledNow;
+    const remainingSlots = 7 - totalFilledNow;
 
     return (
       <div className="p-4 sm:p-6 text-center space-y-6 max-w-md w-full mx-auto flex flex-col justify-start min-h-screen my-auto pb-24 overflow-y-auto">
@@ -3871,7 +3938,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             </div>
             <div className="min-w-0 flex-1">
               <h3 className="text-[11px] sm:text-xs font-black text-brand-blue uppercase tracking-tight truncate">Statement & Verification Form</h3>
-              <p className="text-[8px] sm:text-[9px] font-extrabold text-slate-600 uppercase tracking-wider truncate">Self + up to 3 family members</p>
+              <p className="text-[8px] sm:text-[9px] font-extrabold text-slate-600 uppercase tracking-wider truncate">Self + up to 6 family members</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -3995,7 +4062,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     if (selfClaim?.tokenNo || selfClaim?.serialNo) allTokensMap['Self'] = String(selfClaim.tokenNo || selfClaim.serialNo);
                     if (spouseClaim?.tokenNo || spouseClaim?.serialNo) allTokensMap[spouseClaim.relation || 'Spouse'] = String(spouseClaim.tokenNo || spouseClaim.serialNo);
                     if (parentClaim?.tokenNo || parentClaim?.serialNo) allTokensMap[parentClaim.relation || 'Parent'] = String(parentClaim.tokenNo || parentClaim.serialNo);
-                    if (childClaim?.tokenNo || childClaim?.serialNo) allTokensMap[childClaim.relation || 'Child'] = String(childClaim.tokenNo || childClaim.serialNo);
+                    childClaims.forEach(c => { if (c.tokenNo || c.serialNo) allTokensMap[childSlotKey({ rel: childRelOf(c), n: childSlotNo(c) })] = String(c.tokenNo || c.serialNo); });
                     setNewlyAssignedTokens(allTokensMap);
                     setCompleted(true);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4588,7 +4655,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     if (selfClaim?.tokenNo || selfClaim?.serialNo) allTokensMap['Self'] = String(selfClaim.tokenNo || selfClaim.serialNo);
                     if (spouseClaim?.tokenNo || spouseClaim?.serialNo) allTokensMap[spouseClaim.relation || 'Spouse'] = String(spouseClaim.tokenNo || spouseClaim.serialNo);
                     if (parentClaim?.tokenNo || parentClaim?.serialNo) allTokensMap[parentClaim.relation || 'Parent'] = String(parentClaim.tokenNo || parentClaim.serialNo);
-                    if (childClaim?.tokenNo || childClaim?.serialNo) allTokensMap[childClaim.relation || 'Child'] = String(childClaim.tokenNo || childClaim.serialNo);
+                    childClaims.forEach(c => { if (c.tokenNo || c.serialNo) allTokensMap[childSlotKey({ rel: childRelOf(c), n: childSlotNo(c) })] = String(c.tokenNo || c.serialNo); });
                     setNewlyAssignedTokens(allTokensMap);
                     setCompleted(true);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4720,7 +4787,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     {t('Click here to fill Spouse (Wife / Husband) Form', 'ഭാര്യ അല്ലെങ്കിൽ ഭർത്താവിന്റെ വിവരങ്ങൾ പൂരിപ്പിക്കാൻ ഇവിടെ ക്ലിക്ക് ചെയ്യുക')}
                   </p>
                   <p className="text-[10px] text-slate-500 font-bold">
-                    {t('Adds an individual HCRS Registration Token for spouse (Address auto-filled from Main Applicant)', 'ഭാര്യ/ഭർത്താവിന് പ്രത്യേക ഔദ്യോഗിക കോർട്ട് നമ്പർ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
+                    {t('Adds an individual HCRS Registration Token for spouse (Address auto-filled from Main Applicant)', 'ഭാര്യ/ഭർത്താവിന് പ്രത്യേക HCRS രജിസ്ട്രേഷൻ ടോക്കൺ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
                   </p>
                 </div>
               </div>
@@ -5208,7 +5275,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     if (selfClaim?.tokenNo || selfClaim?.serialNo) allTokensMap['Self'] = String(selfClaim.tokenNo || selfClaim.serialNo);
                     if (spouseClaim?.tokenNo || spouseClaim?.serialNo) allTokensMap[spouseClaim.relation || 'Spouse'] = String(spouseClaim.tokenNo || spouseClaim.serialNo);
                     if (parentClaim?.tokenNo || parentClaim?.serialNo) allTokensMap[parentClaim.relation || 'Parent'] = String(parentClaim.tokenNo || parentClaim.serialNo);
-                    if (childClaim?.tokenNo || childClaim?.serialNo) allTokensMap[childClaim.relation || 'Child'] = String(childClaim.tokenNo || childClaim.serialNo);
+                    childClaims.forEach(c => { if (c.tokenNo || c.serialNo) allTokensMap[childSlotKey({ rel: childRelOf(c), n: childSlotNo(c) })] = String(c.tokenNo || c.serialNo); });
                     setNewlyAssignedTokens(allTokensMap);
                     setCompleted(true);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -5340,7 +5407,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     {t('Click here to fill Parent (Mother / Father) Form', 'മാതാവ് അല്ലെങ്കിൽ പിതാവിന്റെ വിവരങ്ങൾ പൂരിപ്പിക്കാൻ ഇവിടെ ക്ലിക്ക് ചെയ്യുക')}
                   </p>
                   <p className="text-[10px] text-slate-500 font-bold">
-                    {t('Adds an individual HCRS Registration Token for parent (Address auto-filled from Main Applicant)', 'മാതാവ്/പിതാവിന് പ്രത്യേക ഔദ്യോഗിക കോർട്ട് നമ്പർ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
+                    {t('Adds an individual HCRS Registration Token for parent (Address auto-filled from Main Applicant)', 'മാതാവ്/പിതാവിന് പ്രത്യേക HCRS രജിസ്ട്രേഷൻ ടോക്കൺ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
                   </p>
                 </div>
               </div>
@@ -5795,13 +5862,37 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         </div>
         )}
 
-        {/* SUBMITTED CARD OR FULL FORM: 4. CHILD CLAIM FORM */}
+        {/* v5: CHILDREN – forms 4 to 7 (Son 1, Son 2, Daughter 1, Daughter 2). One editor below, one slot at a time. */}
+        <div className="rounded-xl sm:rounded-3xl border border-amber-300 bg-amber-50/60 p-2.5 sm:p-4 space-y-2">
+          <p className="text-xs sm:text-sm font-black text-slate-900">{t('4–7. Children (Sons / Daughters) — fill only if applicable', '4–7. മക്കൾ (ആവശ്യമെങ്കിൽ മാത്രം പൂരിപ്പിക്കുക)')}</p>
+          <p className="text-[10px] sm:text-xs font-bold text-slate-600">{t('Choose a child below. Each child needs their own mobile number and gets a separate HCRS token.', 'താഴെ ഒരു കുട്ടിയെ തിരഞ്ഞെടുക്കുക. ഓരോരുത്തർക്കും സ്വന്തം മൊബൈൽ നമ്പർ വേണം; ഓരോരുത്തർക്കും പ്രത്യേക HCRS ടോക്കൺ ലഭിക്കും.')}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {CHILD_SLOTS.map(slot => {
+              const c = claimForChildSlot(slot);
+              const active = slot.rel === activeChildSlot.rel && slot.n === activeChildSlot.n;
+              const unknownGender = c && !childGenderKnown(c);
+              return (
+                <button
+                  key={childSlotKey(slot)}
+                  type="button"
+                  onClick={() => { if (!active) switchChildSlot(slot); }}
+                  className={`rounded-xl border-2 p-2 text-left cursor-pointer transition-all ${active ? 'border-amber-600 bg-white shadow-md ring-2 ring-amber-300' : 'border-amber-200 bg-white/70 hover:bg-white'}`}
+                >
+                  <span className="block text-[11px] sm:text-xs font-black text-slate-900">{childSlotFormNo(slot)}. {unknownGender ? 'മകൻ/മകൾ' : childSlotMl(slot)} <span className="text-slate-500">({unknownGender ? 'Son/Daughter' : childSlotEn(slot)})</span></span>
+                  <span className={`block text-[10px] font-bold mt-0.5 break-words ${c ? 'text-emerald-700' : 'text-slate-500'}`}>{c ? `✓ ${c.userName || ''}` : t('+ Open form', '+ ഫോം തുറക്കുക')}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* SUBMITTED CARD OR FULL FORM: CHILD CLAIM FORM (active slot) */}
         {hasChild && !editingChild && (
           <div className="border border-emerald-400/80 sm:border-2 bg-gradient-to-br from-emerald-50/90 via-white to-amber-50/40 rounded-xl sm:rounded-3xl shadow-xs sm:shadow-lg p-3 sm:p-6 space-y-2.5 sm:space-y-4 max-w-full overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-emerald-200/80 pb-3 sm:pb-3.5 w-full min-w-0">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 w-full sm:w-auto">
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white flex items-center justify-center font-black text-sm shadow-md ring-2 ring-emerald-300 shrink-0">
-                  ✓ 4
+                  ✓ {childSlotFormNo(activeChildSlot)}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -5809,7 +5900,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       {childClaim?.userName || childName}
                     </h3>
                     <Badge className="whitespace-normal h-auto text-left max-w-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black shrink-0 max-w-full">
-                      {childClaim?.relation === 'Son' ? t('4. Son (മകൻ - സമർപ്പിച്ചു)', '4. മകൻ (സമർപ്പിച്ചു)') : t('4. Daughter (മകൾ - സമർപ്പിച്ചു)', '4. മകൾ (സമർപ്പിച്ചു)')}
+                      {t(`${childSlotFormNo(activeChildSlot)}. ${childSlotEn(activeChildSlot)} (submitted)`, `${childSlotFormNo(activeChildSlot)}. ${childClaim && !childGenderKnown(childClaim) ? 'മകൻ/മകൾ' : childSlotMl(activeChildSlot)} (സമർപ്പിച്ചു)`)}
                     </Badge>
                   </div>
                   <p className="text-[11px] font-bold text-emerald-800 flex flex-wrap items-center gap-1 sm:gap-1.5 mt-0.5 min-w-0">
@@ -5828,7 +5919,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     if (selfClaim?.tokenNo || selfClaim?.serialNo) allTokensMap['Self'] = String(selfClaim.tokenNo || selfClaim.serialNo);
                     if (spouseClaim?.tokenNo || spouseClaim?.serialNo) allTokensMap[spouseClaim.relation || 'Spouse'] = String(spouseClaim.tokenNo || spouseClaim.serialNo);
                     if (parentClaim?.tokenNo || parentClaim?.serialNo) allTokensMap[parentClaim.relation || 'Parent'] = String(parentClaim.tokenNo || parentClaim.serialNo);
-                    if (childClaim?.tokenNo || childClaim?.serialNo) allTokensMap[childClaim.relation || 'Child'] = String(childClaim.tokenNo || childClaim.serialNo);
+                    childClaims.forEach(c => { if (c.tokenNo || c.serialNo) allTokensMap[childSlotKey({ rel: childRelOf(c), n: childSlotNo(c) })] = String(c.tokenNo || c.serialNo); });
                     setNewlyAssignedTokens(allTokensMap);
                     setCompleted(true);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -5848,7 +5939,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   className="min-h-10 h-auto py-2 px-2.5 sm:px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md cursor-pointer flex-1 sm:flex-initial min-w-0 max-w-full whitespace-normal text-center"
                 >
                   <Edit3 className="w-4 h-4 text-slate-950 shrink-0" />
-                  <span className="break-words leading-tight">{t('Edit Form 4', 'ഫോം എഡിറ്റ് ചെയ്യുക')}</span>
+                  <span className="break-words leading-tight">{t(`Edit Form ${childSlotFormNo(activeChildSlot)}`, 'ഫോം എഡിറ്റ് ചെയ്യുക')}</span>
                 </Button>
               </div>
             </div>
@@ -5879,7 +5970,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Edit3 className="w-4 h-4 text-amber-700 shrink-0" />
                 <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide leading-tight">
-                  {t('Editing Form 4 (Child) Information', 'ഫോം 4 (മക്കൾ വിവരങ്ങൾ) എഡിറ്റ് ചെയ്യുന്നു')}
+                  {t(`Editing Form ${childSlotFormNo(activeChildSlot)} (${childSlotEn(activeChildSlot)})`, `ഫോം ${childSlotFormNo(activeChildSlot)} (${childSlotMl(activeChildSlot)}) എഡിറ്റ് ചെയ്യുന്നു`)}
                 </span>
               </div>
               <Button
@@ -5897,27 +5988,27 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           <div className="flex flex-wrap items-center justify-between pb-2.5 sm:pb-4 border-b border-amber-300 sm:border-b-2 sm:border-amber-400/60 bg-gradient-to-r from-amber-500/15 via-amber-400/10 to-transparent p-2.5 sm:p-5 rounded-lg sm:rounded-2xl gap-2 sm:gap-3 w-full min-w-0">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-500 to-amber-600 text-white flex items-center justify-center font-black text-xs sm:text-sm shadow-md ring-1 sm:ring-2 ring-amber-300 shrink-0">
-                👑 4
+                👑 {childSlotFormNo(activeChildSlot)}
               </div>
               <div className="min-w-0">
                 <h3 className="text-xs sm:text-base font-black text-slate-900 uppercase tracking-tight flex items-center gap-1.5 sm:gap-2 break-words">
-                  {t('4. CHILD STATEMENT FORM (SON / DAUGHTER)', '4. മകൻ / മകൾ സ്റ്റേറ്റ്മെന്റ് ഫോം')}
+                  {t(`${childSlotFormNo(activeChildSlot)}. ${childSlotEn(activeChildSlot).toUpperCase()} – STATEMENT FORM`, `${childSlotFormNo(activeChildSlot)}. ${childSlotMl(activeChildSlot)} – സ്റ്റേറ്റ്മെന്റ് ഫോം`)}
                 </h3>
                 <p className="text-[9px] sm:text-xs font-bold text-amber-900 uppercase tracking-wider break-words">
-                  {t('Child Statement Form', 'മകൻ / മകൾ സ്റ്റേറ്റ്മെന്റ് ഫോം')}
+                  {t(`${childSlotEn(activeChildSlot)} Statement Form`, `${childSlotMl(activeChildSlot)} സ്റ്റേറ്റ്മെന്റ് ഫോം`)}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <Badge className="whitespace-normal h-auto text-left max-w-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black rounded-md sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1 shadow-2xs sm:shadow-xs">
-                {t('Form 4 (Child)', 'ഫോം 4 (മക്കൾ)')}
+                {t(`Form ${childSlotFormNo(activeChildSlot)} (${childSlotEn(activeChildSlot)})`, `ഫോം ${childSlotFormNo(activeChildSlot)} (${childSlotMl(activeChildSlot)})`)}
               </Badge>
               <Checkbox 
                 checked={childSelected} 
                 onCheckedChange={(val) => {
                   setChildSelected(!!val);
                   if (!!val) {
-                    if (!childRelation) setChildRelation('Son');
+                    setChildRelation(activeChildSlot.rel);
                     const addr = customerAddress || user?.address || user?.residentialAddress || user?.userAddress || selfClaim?.userAddress || selfClaim?.address || '';
                     const dist = customerDistrict || user?.district || user?.userDistrict || selfClaim?.userDistrict || selfClaim?.district || '';
                     const consti = customerConstituency || user?.assemblyConstituency || user?.constituency || user?.assembly || user?.mandalam || selfClaim?.userConstituency || selfClaim?.constituency || '';
@@ -5939,7 +6030,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             <div 
               onClick={() => {
                 setChildSelected(true);
-                if (!childRelation) setChildRelation('Son');
+                setChildRelation(activeChildSlot.rel);
                 const addr = customerAddress || user?.address || user?.residentialAddress || user?.userAddress || selfClaim?.userAddress || selfClaim?.address || '';
                 const dist = customerDistrict || user?.district || user?.userDistrict || selfClaim?.userDistrict || selfClaim?.district || '';
                 const consti = customerConstituency || user?.assemblyConstituency || user?.constituency || user?.assembly || user?.mandalam || selfClaim?.userConstituency || selfClaim?.constituency || '';
@@ -5957,10 +6048,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 <span className="text-lg">👶</span>
                 <div>
                   <p className="text-xs font-black text-slate-800">
-                    {t('Click here to fill Child (Son / Daughter) Form', 'മകൻ അല്ലെങ്കിൽ മകളുടെ വിവരങ്ങൾ പൂരിപ്പിക്കാൻ ഇവിടെ ക്ലിക്ക് ചെയ്യുക')}
+                    {t(`Click here to fill the ${childSlotEn(activeChildSlot)} form`, `${childSlotMl(activeChildSlot)} – വിവരങ്ങൾ പൂരിപ്പിക്കാൻ ഇവിടെ ക്ലിക്ക് ചെയ്യുക`)}
                   </p>
                   <p className="text-[10px] text-slate-500 font-bold">
-                    {t('Adds an individual HCRS Registration Token for child (Address auto-filled from Main Applicant)', 'മകൻ/മകൾക്ക് പ്രത്യേക ഔദ്യോഗിക കോർട്ട് നമ്പർ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
+                    {t('Adds an individual HCRS Registration Token for this child (Address auto-filled from Main Applicant)', 'ഈ കുട്ടിക്ക് പ്രത്യേക HCRS രജിസ്ട്രേഷൻ ടോക്കൺ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
                   </p>
                 </div>
               </div>
@@ -5984,8 +6075,9 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   theme="amber"
                 >
                   <RadioGroup 
-                    value={childRelation} 
-                    onValueChange={(val) => setChildRelation(val as 'Son' | 'Daughter')} 
+                    value={activeChildSlot.rel} 
+                    disabled
+                    onValueChange={() => {}} 
                     className="flex flex-wrap gap-4 pt-1"
                   >
                     <div className="flex items-center gap-2 cursor-pointer bg-white px-4 py-2.5 rounded-xl border border-amber-200 shadow-2xs">
@@ -6401,7 +6493,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     ) : (
                       <span className="flex items-center justify-center gap-2 whitespace-normal text-center">
                         <CheckCircle2 className="w-5 h-5 text-amber-200" />
-                        {editingChild ? t('Update Form 4 Details', 'ഫോം 4 അപ്ഡേറ്റ് ചെയ്യുക') : t('Submit Child Form', 'മകൻ / മകളുടെ ഫോം സബ്മിറ്റ് ചെയ്യുക')}
+                        {editingChild ? t(`Update Form ${childSlotFormNo(activeChildSlot)} Details`, `ഫോം ${childSlotFormNo(activeChildSlot)} അപ്ഡേറ്റ് ചെയ്യുക`) : t('Submit Child Form', 'മകൻ / മകളുടെ ഫോം സബ്മിറ്റ് ചെയ്യുക')}
                         <ArrowRight className="w-4 h-4" />
                       </span>
                     )}
