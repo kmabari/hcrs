@@ -1300,20 +1300,41 @@ export const renderPersonFullAdminClaimPage = (
 
 
 /**
- * Print target in the SAME page (hidden iframe) instead of a blank new window.
- * New blank windows show an empty "about:blank" page in Android in-app browsers / Firefox,
- * and are blocked as pop-ups elsewhere.
+ * Print / view target shown as a full-screen layer INSIDE the same page (iframe),
+ * instead of window.open('', '_blank'). New blank windows show an empty "about:blank"
+ * page in Android in-app browsers / Firefox. The layer keeps the form's own toolbar
+ * (Print / WhatsApp / Close), so the "view" (eye) button still shows the real form and
+ * it stays on screen after the print dialog closes (screenshots still possible).
  */
 export const openPrintTarget = (): Window | null => {
+  const overlay = document.createElement('div');
+  overlay.setAttribute('role', 'dialog');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#e2e8f0;display:flex;flex-direction:column;';
   const frame = document.createElement('iframe');
-  frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-  document.body.appendChild(frame);
+  frame.style.cssText = 'flex:1;width:100%;height:100%;border:0;background:#ffffff;';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.textContent = '✕';
+  closeBtn.setAttribute('aria-label', 'Close');
+  closeBtn.style.cssText = 'position:absolute;bottom:16px;right:16px;z-index:2147483647;width:40px;height:40px;border-radius:9999px;border:0;background:#ef4444;color:#fff;font-size:20px;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.25);cursor:pointer;';
+  overlay.appendChild(frame);
+  overlay.appendChild(closeBtn);
+  document.body.appendChild(overlay);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  const remove = () => {
+    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    document.body.style.overflow = prevOverflow;
+  };
+  closeBtn.onclick = remove;
   const w = frame.contentWindow;
-  if (!w) { frame.remove(); return null; }
-  const remove = () => { if (frame.parentNode) frame.parentNode.removeChild(frame); };
-  w.addEventListener('afterprint', () => setTimeout(remove, 1500));
-  setTimeout(remove, 10 * 60 * 1000);
+  if (!w) { remove(); return null; }
+  // The form's own "Close" button calls window.close(); inside the layer that must close the layer.
+  const patchClose = () => { try { (frame.contentWindow as any).close = remove; } catch { /* ignore */ } };
+  patchClose();
+  frame.addEventListener('load', patchClose);
+  setTimeout(patchClose, 300);
+  setTimeout(patchClose, 1500);
   return w;
 };
 
