@@ -49,7 +49,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { db, auth } from '@/lib/firebase';
-import { collection, addDoc, query, where, getDocs, doc, serverTimestamp, updateDoc, runTransaction, setDoc, limit, writeBatch, onSnapshot } from 'firebase/firestore';
+import { collection, addDoc, query, where, getDocs, doc, serverTimestamp, updateDoc, runTransaction, setDoc, limit, writeBatch, onSnapshot, arrayUnion } from 'firebase/firestore';
 import { subscribeToOrgSettings, OrgSettings, defaultSettings } from '@/src/lib/cms';
 import { printCourtComboReport, printCourtClaimReport, shareCourtComboPdf, downloadCourtComboPdf, getCourtComboHtml, getSingleCourtClaimHtml } from '../lib/claimPrint';
 import { sendWAClaimMessage } from '../lib/whatsapp';
@@ -1340,6 +1340,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
   const populateSpouseFromClaim = (claim: any) => {
     if (!claim) return;
+    setSpouseFamilyConsent(!!claim.familyConsent || !!claim.consentRecord);
     if (claim.relation === 'Wife' || claim.relation === 'Husband') setSpouseRelation(claim.relation);
     if (claim.userName) setSpouseName(claim.userName);
     const spouseOwn = claim.individualMobile || claim.spouseMobile || (claim.memberMobile && claim.memberMobile !== claim.userMobile ? claim.memberMobile : '');
@@ -1384,6 +1385,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
   const populateParentFromClaim = (claim: any) => {
     if (!claim) return;
+    setParentFamilyConsent(!!claim.familyConsent || !!claim.consentRecord);
     if (claim.relation === 'Mother' || claim.relation === 'Father') setParentRelation(claim.relation);
     if (claim.userName) setParentName(claim.userName);
     const parentOwn = claim.individualMobile || claim.parentMobile || (claim.memberMobile && claim.memberMobile !== claim.userMobile ? claim.memberMobile : '');
@@ -1428,6 +1430,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
   const populateChildFromClaim = (claim: any) => {
     if (!claim) return;
+    setChildFamilyConsent(!!claim.familyConsent || !!claim.consentRecord);
     if (claim.relation === 'Son' || claim.relation === 'Daughter') setChildRelation(claim.relation);
     if (claim.userName) setChildName(claim.userName);
     const childOwn = claim.individualMobile || claim.childMobile || (claim.memberMobile && claim.memberMobile !== claim.userMobile ? claim.memberMobile : '');
@@ -2199,6 +2202,15 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
   };
 
   const handleSubmit = async (targetSlot?: 'Self' | 'Spouse' | 'Parent' | 'Child' | 'All') => {
+    // v5 consent record (stored on the claim; earlier entries kept in consentHistory)
+    const makeConsentEntry = (ticks: string[], filledBy: string) => ({
+      version: 'v3',
+      acceptedAt: new Date().toISOString(),
+      mobile: String(customerMobile || user?.mobile || '').replace(/\D/g, '').slice(-10),
+      filledBy,
+      ticks,
+      userAgent: typeof navigator !== 'undefined' ? String(navigator.userAgent || '').slice(0, 200) : ''
+    });
     const isSpecificSlot = Boolean(targetSlot && targetSlot !== 'All');
     const shouldProcessSelf = isSpecificSlot
       ? targetSlot === 'Self'
@@ -2351,6 +2363,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         errs['spouseConsentLegal'] = 'ഭാര്യ / ഭർത്താവിന്റെ സാക്ഷ്യപത്രം ടിക്ക് ചെയ്ത് സ്ഥിരീകരിക്കുക';
         missing.push({ id: 'field-spouseConsentLegal', key: 'spouseConsentLegal', label: '2. സാക്ഷ്യപത്രം സ്ഥിരീകരണം (Spouse Declaration)' });
       }
+      if (!spouseFamilyConsent) {
+        errs['spouseFamilyConsent'] = 'കുടുംബാംഗത്തിന്റെ സമ്മതം ടിക്ക് ചെയ്യുക (Family member consent is required)';
+        missing.push({ id: 'field-spouseFamilyConsent', key: 'spouseFamilyConsent', label: '2. കുടുംബാംഗത്തിന്റെ സമ്മതം (Spouse consent)' });
+      }
     }
 
     // 3. Mandatory validation for Parent Claim (Name, Mobile, PAN, Declaration)
@@ -2375,6 +2391,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         errs['parentConsentLegal'] = 'മാതാവ് / പിതാവിന്റെ സാക്ഷ്യപത്രം ടിക്ക് ചെയ്ത് സ്ഥിരീകരിക്കുക';
         missing.push({ id: 'field-parentConsentLegal', key: 'parentConsentLegal', label: '3. സാക്ഷ്യപത്രം സ്ഥിരീകരണം (Parent Declaration)' });
       }
+      if (!parentFamilyConsent) {
+        errs['parentFamilyConsent'] = 'കുടുംബാംഗത്തിന്റെ സമ്മതം ടിക്ക് ചെയ്യുക (Family member consent is required)';
+        missing.push({ id: 'field-parentFamilyConsent', key: 'parentFamilyConsent', label: '3. കുടുംബാംഗത്തിന്റെ സമ്മതം (Parent consent)' });
+      }
     }
 
     // 4. Mandatory validation for Child Claim (Name, Mobile, PAN, Declaration)
@@ -2398,6 +2418,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
       if (!childConsentLegal) {
         errs['childConsentLegal'] = 'മകൻ / മകളുടെ സാക്ഷ്യപത്രം ടിക്ക് ചെയ്ത് സ്ഥിരീകരിക്കുക';
         missing.push({ id: 'field-childConsentLegal', key: 'childConsentLegal', label: '4. സാക്ഷ്യപത്രം സ്ഥിരീകരണം (Child Declaration)' });
+      }
+      if (!childFamilyConsent) {
+        errs['childFamilyConsent'] = 'കുടുംബാംഗത്തിന്റെ സമ്മതം ടിക്ക് ചെയ്യുക (Family member consent is required)';
+        missing.push({ id: 'field-childFamilyConsent', key: 'childFamilyConsent', label: `${childSlotFormNo(activeChildSlot)}. കുടുംബാംഗത്തിന്റെ സമ്മതം (Child consent)` });
       }
     }
 
@@ -2664,8 +2688,11 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           updatedAt: new Date().toISOString()
         };
         const selfDocRef = selfClaim?.id ? doc(db, 'claims', selfClaim.id) : doc(collection(db, 'claims'));
-        batch.set(selfDocRef, newSelfClaim, { merge: true });
-        newlySavedClaimDocs.push({ ...newSelfClaim, id: selfDocRef.id });
+        const selfConsent = makeConsentEntry(['declaration_true_correct'], 'self');
+        const selfStored = { ...newSelfClaim, form_version: 'v5', consentRecord: selfConsent };
+        // consentHistory is append-only (arrayUnion never removes earlier entries)
+        batch.set(selfDocRef, { ...selfStored, consentHistory: arrayUnion(selfConsent) }, { merge: true });
+        newlySavedClaimDocs.push({ ...selfStored, id: selfDocRef.id });
       }
 
       // 2. Submit or Update Spouse Claim (ഭാര്യ / ഭർത്താവ്)
@@ -2752,8 +2779,11 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           updatedAt: new Date().toISOString()
         };
         const spouseDocRef = spouseClaim?.id ? doc(db, 'claims', spouseClaim.id) : doc(collection(db, 'claims'));
-        batch.set(spouseDocRef, newSpouseClaim, { merge: true });
-        newlySavedClaimDocs.push({ ...newSpouseClaim, id: spouseDocRef.id });
+        const spouseConsent = makeConsentEntry(['declaration_true_correct', 'family_member_informed_and_consented'], 'main member for family member');
+        const spouseStored = { ...newSpouseClaim, form_version: 'v5', consentRecord: spouseConsent, familyConsent: !!spouseFamilyConsent };
+        // consentHistory is append-only (arrayUnion never removes earlier entries)
+        batch.set(spouseDocRef, { ...spouseStored, consentHistory: arrayUnion(spouseConsent) }, { merge: true });
+        newlySavedClaimDocs.push({ ...spouseStored, id: spouseDocRef.id });
       }
 
       // 3. Submit or Update Parent Claim (അമ്മ / അച്ഛൻ)
@@ -2840,8 +2870,11 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           updatedAt: new Date().toISOString()
         };
         const parentDocRef = parentClaim?.id ? doc(db, 'claims', parentClaim.id) : doc(collection(db, 'claims'));
-        batch.set(parentDocRef, newParentClaim, { merge: true });
-        newlySavedClaimDocs.push({ ...newParentClaim, id: parentDocRef.id });
+        const parentConsent = makeConsentEntry(['declaration_true_correct', 'family_member_informed_and_consented'], 'main member for family member');
+        const parentStored = { ...newParentClaim, form_version: 'v5', consentRecord: parentConsent, familyConsent: !!parentFamilyConsent };
+        // consentHistory is append-only (arrayUnion never removes earlier entries)
+        batch.set(parentDocRef, { ...parentStored, consentHistory: arrayUnion(parentConsent) }, { merge: true });
+        newlySavedClaimDocs.push({ ...parentStored, id: parentDocRef.id });
       }
 
       // 4. Submit or Update Child Claim (മകൻ / മകൾ)
@@ -2928,8 +2961,11 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           updatedAt: new Date().toISOString()
         };
         const childDocRef = childClaim?.id ? doc(db, 'claims', childClaim.id) : doc(collection(db, 'claims'));
-        batch.set(childDocRef, newChildClaim, { merge: true });
-        newlySavedClaimDocs.push({ ...newChildClaim, id: childDocRef.id });
+        const childConsent = makeConsentEntry(['declaration_true_correct', 'family_member_informed_and_consented'], 'main member for family member');
+        const childStored = { ...newChildClaim, form_version: 'v5', consentRecord: childConsent, familyConsent: !!childFamilyConsent };
+        // consentHistory is append-only (arrayUnion never removes earlier entries)
+        batch.set(childDocRef, { ...childStored, consentHistory: arrayUnion(childConsent) }, { merge: true });
+        newlySavedClaimDocs.push({ ...childStored, id: childDocRef.id });
       }
 
       // Fast atomic batch commit
@@ -3027,6 +3063,9 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     let setCurPlace = setCustomerPlace;
     let consentKey = 'consentLegal';
     let placeKey = 'customerPlace';
+    let famConsentKey = '';
+    let famConsent = false;
+    let setFamConsent: (v: boolean) => void = () => {};
 
     if (formIdSuffix === 'spouse') {
       personTitle = spouseRelation === 'Wife' ? 'ഭാര്യ (Wife)' : 'ഭർത്താവ് (Husband)';
@@ -3040,6 +3079,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
       curPlace = (spousePlace || spousePostOffice || curPlace || autoSelfPlace).trim();
       setCurPlace = setSpousePlace;
       consentKey = 'spouseConsentLegal';
+      famConsentKey = 'spouseFamilyConsent'; famConsent = spouseFamilyConsent; setFamConsent = setSpouseFamilyConsent;
       placeKey = 'spousePlace';
     } else if (formIdSuffix === 'parent') {
       personTitle = parentRelation === 'Mother' ? 'അമ്മ (Mother)' : 'അച്ഛൻ (Father)';
@@ -3053,9 +3093,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
       curPlace = (parentPlace || parentPostOffice || curPlace || autoSelfPlace).trim();
       setCurPlace = setParentPlace;
       consentKey = 'parentConsentLegal';
+      famConsentKey = 'parentFamilyConsent'; famConsent = parentFamilyConsent; setFamConsent = setParentFamilyConsent;
       placeKey = 'parentPlace';
     } else if (formIdSuffix === 'child') {
-      personTitle = childRelation === 'Son' ? 'മകൻ (Son)' : 'മകൾ (Daughter)';
+      personTitle = `${childSlotMl(activeChildSlot)} (${childSlotEn(activeChildSlot)})`;
       personName = childName || personTitle;
       curPref = childFuturePreference;
       setCurPref = setChildFuturePreference;
@@ -3066,6 +3107,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
       curPlace = (childPlace || childPostOffice || curPlace || autoSelfPlace).trim();
       setCurPlace = setChildPlace;
       consentKey = 'childConsentLegal';
+      famConsentKey = 'childFamilyConsent'; famConsent = childFamilyConsent; setFamConsent = setChildFamilyConsent;
       placeKey = 'childPlace';
     }
 
@@ -3357,6 +3399,29 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
             {validationErrors[consentKey] && (
               <p className="text-xs font-bold text-rose-600 px-1">{validationErrors[consentKey]}</p>
+            )}
+
+            {/* v5: family member consent – mandatory for every family form filled by the main member */}
+            {famConsentKey && (
+              <div
+                id={`field-${famConsentKey}`}
+                onClick={() => { setFamConsent(!famConsent); clearFieldError(famConsentKey); }}
+                className={`p-2.5 sm:p-4 rounded-lg sm:rounded-2xl border sm:border-2 transition-all cursor-pointer flex items-start sm:items-center gap-2 sm:gap-3.5 select-none ${
+                  famConsent ? 'border-emerald-500 bg-emerald-50/50 shadow-xs' : validationErrors[famConsentKey] ? 'border-rose-500 bg-rose-50/40 ring-1 ring-rose-400' : 'border-rose-400 bg-rose-50/20 shadow-xs hover:border-rose-500'
+                }`}
+              >
+                <Checkbox
+                  checked={famConsent}
+                  onCheckedChange={(val) => { setFamConsent(!!val); clearFieldError(famConsentKey); }}
+                  className={`w-4 h-4 sm:w-5 sm:h-5 mt-0.5 sm:mt-0 shrink-0 pointer-events-none rounded-md ${famConsent ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-rose-400 bg-white'}`}
+                />
+                <Label className={`text-[10.5px] sm:text-xs md:text-sm font-extrabold cursor-pointer flex-1 leading-snug sm:leading-relaxed ${famConsent ? 'text-emerald-950' : 'text-rose-950 font-black'}`}>
+                  {t('I have informed this family member and am filling this form with their consent *', 'ഈ കുടുംബാംഗത്തെ അറിയിച്ച്, അവരുടെ സമ്മതത്തോടെയാണ് ഞാൻ ഇത് പൂരിപ്പിക്കുന്നത് *')}
+                </Label>
+              </div>
+            )}
+            {famConsentKey && validationErrors[famConsentKey] && (
+              <p className="text-xs font-bold text-rose-600 px-1">{validationErrors[famConsentKey]}</p>
             )}
 
             {/* Auto-filled Place & Date Information Cards (Read-only) */}
