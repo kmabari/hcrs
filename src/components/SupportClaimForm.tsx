@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { fmtDate, fmtId, fmtNum } from '../lib/format';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
@@ -669,7 +670,7 @@ function CompanyVerifiedBlock({ claim }: { claim: any }) {
         <div><span className="text-[10px] text-slate-500 font-bold block">Verified Consignment Advance</span><span className="font-black">{money(cv.advanceAmount)}</span></div>
         <div><span className="text-[10px] text-slate-500 font-bold block">Verified Amount Received</span><span className="font-black">{money(cv.returnReceived)}</span></div>
         <div><span className="text-[10px] text-slate-500 font-bold block">Balance as per Company Records</span><span className="font-black text-emerald-800">{money(cv.finalNetBalance)}</span></div>
-        <div><span className="text-[10px] text-slate-500 font-bold block">Verification Ref / Verified on</span><span className="font-mono font-bold break-all">{cv.bankRef || '—'} {cv.auditDate ? `• ${cv.auditDate}` : ''}</span></div>
+        <div><span className="text-[10px] text-slate-500 font-bold block">Verification Ref / Verified on</span><span className="font-mono font-bold break-all">{cv.bankRef || '—'} {cv.auditDate ? `• ${fmtDate(cv.auditDate)}` : ''}</span></div>
       </div>
       <p className="mt-1.5 text-[10px] text-slate-600">ഈ തുക അച്ചടിച്ച ക്ലെയിം ഫോമിന്റെ Section 4-ൽ ഉണ്ട്. Print / Download ചെയ്യുമ്പോൾ ലഭിക്കും.</p>
     </div>
@@ -4015,7 +4016,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 text-xs w-full min-w-0">
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Highrich ID', 'ഹൈറിച്ച് ഐഡി')}</span>
-                <span className="font-mono font-bold text-slate-800 break-all">{selfClaim?.highrichId || '—'}</span>
+                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(selfClaim?.highrichId)}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Mobile Number', 'മൊബൈൽ നമ്പർ')}</span>
@@ -4023,7 +4024,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
-                <span className="font-black text-emerald-700">₹{(selfClaim?.totalPending || selfTotalPending || 0).toLocaleString('en-IN')}</span>
+                <span className="font-black text-emerald-700">₹{fmtNum(selfClaim?.totalPending || selfTotalPending)}</span>
               </div>
             </div>
             <CompanyVerifiedBlock claim={selfClaim} />
@@ -4388,7 +4389,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                           <Input 
                             type="text"
                             readOnly
-                            value={Number(selfTotalPending || 0).toLocaleString('en-IN')}
+                            value={NumberfmtNum(selfTotalPending)}
                             className="pl-8 h-10 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                           />
                         </div>
@@ -4607,7 +4608,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 text-xs w-full min-w-0">
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Highrich ID', 'ഹൈറിച്ച് ഐഡി')}</span>
-                <span className="font-mono font-bold text-slate-800 break-all">{spouseClaim?.highrichId || '—'}</span>
+                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(spouseClaim?.highrichId)}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Mobile Number', 'മൊബൈൽ നമ്പർ')}</span>
@@ -4615,7 +4616,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
-                <span className="font-black text-emerald-700">₹{(spouseClaim?.totalPending || spouseTotalPending || 0).toLocaleString('en-IN')}</span>
+                <span className="font-black text-emerald-700">₹{fmtNum(spouseClaim?.totalPending || spouseTotalPending)}</span>
               </div>
             </div>
             <CompanyVerifiedBlock claim={spouseClaim} />
@@ -5034,7 +5035,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Input 
                           type="text"
                           readOnly
-                          value={Number(spouseTotalPending || 0).toLocaleString('en-IN')}
+                          value={NumberfmtNum(spouseTotalPending)}
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                         />
                       </div>
@@ -5237,7 +5238,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 text-xs w-full min-w-0">
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Highrich ID', 'ഹൈറിച്ച് ഐഡി')}</span>
-                <span className="font-mono font-bold text-slate-800 break-all">{parentClaim?.highrichId || '—'}</span>
+                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(parentClaim?.highrichId)}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Mobile Number', 'മൊബൈൽ നമ്പർ')}</span>
@@ -5245,7 +5246,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
-                <span className="font-black text-emerald-700">₹{(parentClaim?.totalPending || parentTotalPending || 0).toLocaleString('en-IN')}</span>
+                <span className="font-black text-emerald-700">₹{fmtNum(parentClaim?.totalPending || parentTotalPending)}</span>
               </div>
             </div>
             <CompanyVerifiedBlock claim={parentClaim} />
@@ -5664,7 +5665,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Input 
                           type="text"
                           readOnly
-                          value={Number(parentTotalPending || 0).toLocaleString('en-IN')}
+                          value={NumberfmtNum(parentTotalPending)}
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                         />
                       </div>
@@ -5867,7 +5868,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 text-xs w-full min-w-0">
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Highrich ID', 'ഹൈറിച്ച് ഐഡി')}</span>
-                <span className="font-mono font-bold text-slate-800 break-all">{childClaim?.highrichId || '—'}</span>
+                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(childClaim?.highrichId)}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Mobile Number', 'മൊബൈൽ നമ്പർ')}</span>
@@ -5875,7 +5876,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
-                <span className="font-black text-emerald-700">₹{(childClaim?.totalPending || childTotalPending || 0).toLocaleString('en-IN')}</span>
+                <span className="font-black text-emerald-700">₹{fmtNum(childClaim?.totalPending || childTotalPending)}</span>
               </div>
             </div>
             <CompanyVerifiedBlock claim={childClaim} />
@@ -6294,7 +6295,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Input 
                           type="text"
                           readOnly
-                          value={Number(childTotalPending || 0).toLocaleString('en-IN')}
+                          value={NumberfmtNum(childTotalPending)}
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                         />
                       </div>

@@ -799,11 +799,11 @@ export default function LandingPage({
                           <span>{t('unified_services_badge', 'Key Membership & Financial Services')}</span>
                         </div>
                         <h3 className="text-xl sm:text-2xl font-black text-[#1a2b5c] uppercase tracking-tight font-heading">
-                          {t('unified_services_title', 'Membership, Renewal & Settlement Portals')}
+                          {t('unified_services_title', 'Membership, Renewal & Member Statement Portals')}
                         </h3>
                       </div>
                       <p className="text-slate-600 text-xs sm:text-sm font-normal max-w-md">
-                        {t('unified_services_desc', 'Select a service below for New Registration, Annual Card Renewal, or Settlement Data Submission.')}
+                        {t('unified_services_desc', 'Select a service below for New Registration, Annual Card Renewal, or Member Statement Submission.')}
                       </p>
                     </div>
 

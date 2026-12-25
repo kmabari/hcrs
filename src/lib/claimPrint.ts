@@ -4,64 +4,17 @@ import html2canvas from 'html2canvas';
 import { html2canvasOklchOnClone } from './imageUtils';
 import { sanitizeMemberAddress } from './utils';
 import { toast } from 'sonner';
+import { fmtDate, fmtDateTime, fmtNum } from './format';
 
 export const formatClaimDateTime = (ts: any): string => {
-  if (!ts) return new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  try {
-    let d: Date;
-    if (typeof ts.toDate === 'function') {
-      d = ts.toDate();
-    } else if (ts.seconds) {
-      d = new Date(ts.seconds * 1000);
-    } else {
-      d = new Date(ts);
-    }
-    if (isNaN(d.getTime())) return String(ts);
-    return d.toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  } catch {
-    return String(ts);
-  }
+  // v5: always DD/MM/YYYY, hh:mm AM/PM; never "[object Object]" (handles JSON `_seconds` timestamps too)
+  if (!ts) return fmtDateTime(new Date());
+  return fmtDateTime(ts, '');
 };
 
 export const formatClaimDateOnly = (ts: any): string => {
   if (!ts) return '';
-  try {
-    let d: Date;
-    if (typeof ts.toDate === 'function') {
-      d = ts.toDate();
-    } else if (ts.seconds) {
-      d = new Date(ts.seconds * 1000);
-    } else if (typeof ts === 'string') {
-      const parts = ts.trim().split(/[-/]/);
-      if (parts.length === 3) {
-        if (parts[0].length === 4) {
-          d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-        } else if (parts[2].length === 4) {
-          d = new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
-        } else {
-          d = new Date(ts);
-        }
-      } else {
-        d = new Date(ts);
-      }
-    } else {
-      d = new Date(ts);
-    }
-    if (isNaN(d.getTime())) return String(ts);
-    return d.toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    });
-  } catch {
-    return String(ts);
-  }
+  return fmtDate(ts, '');
 };
 
 export const numberToWordsINR = (num: number): string => {
@@ -181,8 +134,16 @@ export const HARDSHIP_OPTIONS_META: Record<string, {
   }
 };
 
-export const getHardshipDetail = (id: string) => {
-  const key = (id || '').trim().toLowerCase();
+// v5: some old/imported records store these as objects ({id,label,...}); coerce so nothing prints "[object Object]".
+const coerceKey = (v: any): string => {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'string' || typeof v === 'number') return String(v);
+  if (typeof v === 'object') return String(v.id ?? v.value ?? v.key ?? v.label ?? v.title ?? v.name ?? '');
+  return '';
+};
+
+export const getHardshipDetail = (id: any) => {
+  const key = coerceKey(id).trim().toLowerCase();
   if (HARDSHIP_OPTIONS_META[key]) {
     return HARDSHIP_OPTIONS_META[key];
   }
@@ -197,19 +158,20 @@ export const getHardshipDetail = (id: string) => {
   };
 };
 
-export const getHardshipList = (hardshipStatus: string[] | string | undefined | null) => {
+export const getHardshipList = (hardshipStatus: any) => {
   if (!hardshipStatus) return [];
   const arr = Array.isArray(hardshipStatus) ? hardshipStatus : [hardshipStatus];
-  return arr.filter(Boolean).map(h => getHardshipDetail(h));
+  return arr.map(coerceKey).filter(Boolean).map(h => getHardshipDetail(h));
 };
 
-export const getFuturePreferenceDetail = (pref: string) => {
-  const p = (pref || '').trim().toLowerCase();
+export const getFuturePreferenceDetail = (prefRaw: any) => {
+  const pref = coerceKey(prefRaw);
+  const p = pref.trim().toLowerCase();
   if (p === 'settlement') {
     return {
-      ml: 'ബാലൻസ് തുക ലഭിച്ചാൽ settlement ചെയ്ത് account closure ചെയ്യാൻ താൽപര്യപ്പെടുന്നു',
-      en: 'Settlement and closure after receiving pending balance',
-      short: 'സെറ്റിൽമെന്റും അക്കൗണ്ട് ക്ലോസ് ചെയ്യലും (Settlement & Closure)'
+      ml: 'ബാക്കി തുക ലഭിച്ചാൽ പിന്മാറാൻ താൽപ്പര്യപ്പെടുന്നു',
+      en: 'Prefers to exit on receiving the balance',
+      short: 'ബാക്കി തുക ലഭിച്ചാൽ പിന്മാറാൻ താൽപ്പര്യം (Exit on receiving balance)'
     };
   }
   if (p === 'wait') {
@@ -864,7 +826,7 @@ export const renderPersonCourtClaimPage = (
   const cv: any = claim.companyVerification || null;
   const cvMoney = (n: any) => (cv && Number.isFinite(Number(n))) ? `₹ ${Number(n).toLocaleString('en-IN')}` : '₹ _____________';
   const cvEsc = (t: any) => String(t ?? '').replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' } as any)[ch]);
-  const cvDate = cv?.auditDate ? cv.auditDate.split('-').reverse().join(' / ') : '';
+  const cvDate = cv?.auditDate ? fmtDate(cv.auditDate) : '';
 
   const joiningDateRaw = claim.joiningDate || (isSelf ? (userProf?.joiningDate || claim.registrationDate || userProf?.registrationDate) : '');
   const joiningDateStr = joiningDateRaw ? formatClaimDateOnly(joiningDateRaw) : '................................';
@@ -978,7 +940,7 @@ export const renderPersonCourtClaimPage = (
           <div class="fx-vgrid">
             <div class="fx-vrow"><span class="fx-label">1. ADVANCE AMOUNT:</span>${fxBoxes(cvNum(cv?.advanceAmount), 10, { align: 'right', size: 'sm' })}</div>
             <div class="fx-vrow"><span class="fx-label">3. FINAL NET BALANCE PAYABLE:</span>${fxBoxes(cvNum(cv?.finalNetBalance), 10, { align: 'right', size: 'sm' })}</div>
-            <div class="fx-vrow"><span class="fx-label">2. VERIFIED CUMULATIVE RETURN RECEIVED:</span>${fxBoxes(cvNum(cv?.returnReceived), 10, { align: 'right', size: 'sm' })}</div>
+            <div class="fx-vrow"><span class="fx-label">2. VERIFIED AMOUNT RECEIVED:</span>${fxBoxes(cvNum(cv?.returnReceived), 10, { align: 'right', size: 'sm' })}</div>
             <div class="fx-vrow"><span class="fx-label">4. BANK LEDGER FOLIO / UTR:</span>${fxBoxes(cv && cv.bankRef ? String(cv.bankRef) : '', 12, { size: 'sm' })}</div>
           </div>
           <div class="fx-checks">
@@ -1087,7 +1049,7 @@ export const renderPersonFullAdminClaimPage = (
   const adminReceived = Number(claim.totalReceived) || 0;
   const adminPending = adminPaid - adminReceived;
 
-  const priorityLabel = claim.priorityStatus || 'GENERAL';
+  const priorityLabel = coerceKey(claim.priorityStatus) || 'GENERAL';
   const priorityBg = priorityLabel === 'EMERGENCY RED' ? '#dc2626' :
                      priorityLabel === 'RED' ? '#ef4444' :
                      priorityLabel === 'ORANGE' ? '#f97316' : '#16a34a';
@@ -1149,7 +1111,7 @@ export const renderPersonFullAdminClaimPage = (
             </div>
             <div>
               <span class="meta-label">Customer ID</span>
-              <span class="meta-val font-mono" style="color: #003366; font-size: 12px;">${claim.highrichId || 'N/A'}</span>
+              <span class="meta-val font-mono" style="color: #003366; font-size: 12px;">${claim.highrichId || 'Not provided'}</span>
             </div>
             <div>
               <span class="meta-label">PAN Card Number</span>
@@ -1186,8 +1148,8 @@ export const renderPersonFullAdminClaimPage = (
               Object.entries(claim.categoryDetails).map(([catKey, details]: [string, any]) => `
                 <tr>
                   <td style="font-weight: 800; font-size: 11.5px;">${getCategoryLabel(catKey)}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: 700; font-size: 12px;">₹${(details.paid || 0).toLocaleString('en-IN')}</td>
-                  <td style="text-align: right; font-family: monospace; font-weight: 700; color: #16a34a; font-size: 12px;">₹${(details.received || 0).toLocaleString('en-IN')}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: 700; font-size: 12px;">₹${fmtNum(details.paid)}</td>
+                  <td style="text-align: right; font-family: monospace; font-weight: 700; color: #16a34a; font-size: 12px;">₹${fmtNum(details.received)}</td>
                   <td style="text-align: right; font-family: monospace; font-weight: 900; color: #7e22ce; font-size: 12.5px;">₹${((Number(details.paid) || 0) - (Number(details.received) || 0)).toLocaleString('en-IN')}</td>
                 </tr>
               `).join('')
@@ -1406,8 +1368,8 @@ export const printCourtClaimReport = (claim: any, memberProfile?: any) => {
           function shareViaWeb() {
             var text = "HIGHRICH ONLINE SHOPPE Pvt. Ltd. - Consignment Advance Financial Statement\\n" +
                        "Name: ${name}\\n" +
-                       "Consignment Advance Paid: ₹${(claim.totalPaid || 0).toLocaleString('en-IN')}\\n" +
-                       "Balance as stated: ₹${(claim.totalPending || 0).toLocaleString('en-IN')}\\n" +
+                       "Consignment Advance Paid: ₹${fmtNum(claim.totalPaid)}\\n" +
+                       "Balance as stated: ₹${fmtNum(claim.totalPending)}\\n" +
                        "To: Company Management & Legal Counsels / Hon'ble Court";
             if (navigator.share) {
               navigator.share({

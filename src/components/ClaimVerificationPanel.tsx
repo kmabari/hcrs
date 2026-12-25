@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { fmtDate, fmtINR, fmtId } from '../lib/format';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
 import { toast } from 'sonner';
 
@@ -117,16 +118,16 @@ export default function ClaimVerificationPanel({ officerName = '', lazy = false 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm">
                 <p className="font-black">{r.name || '—'} {r.relation !== 'Self' && <span className="text-xs font-bold text-slate-500">({r.relation})</span>}</p>
-                <p className="text-xs text-slate-600">{r.mobile} • {r.membershipId || '—'} • Claimed paid ₹{r.totalPaid.toLocaleString('en-IN')} / received ₹{r.totalReceived.toLocaleString('en-IN')}</p>
-                {r.companyVerification && <p className="text-xs font-bold text-emerald-700">Verified: advance ₹{r.companyVerification.advanceAmount.toLocaleString('en-IN')} • return ₹{r.companyVerification.returnReceived.toLocaleString('en-IN')} • net ₹{r.companyVerification.finalNetBalance.toLocaleString('en-IN')}</p>}
+                <p className="text-xs text-slate-600">{r.mobile} • {r.membershipId || '—'} • Customer ID: {fmtId(r.highrichId)} • Advance (member) {fmtINR(r.totalPaid)} / received {fmtINR(r.totalReceived)}</p>
+                {r.companyVerification && <p className="text-xs font-bold text-emerald-700">Verified: advance {fmtINR(r.companyVerification.advanceAmount)} • received {fmtINR(r.companyVerification.returnReceived)} • balance {fmtINR(r.companyVerification.finalNetBalance)}{r.companyVerification.auditDate ? ` • ${fmtDate(r.companyVerification.auditDate)}` : ''}</p>}
               </div>
               <button type="button" className="text-sm font-bold bg-slate-900 text-white rounded-lg px-3 py-1.5" onClick={() => open(r)}>{r.companyVerification ? 'Edit' : 'Verify'}</button>
             </div>
             {openId === r.id && (
               <div className="grid gap-2 sm:grid-cols-2 mt-3">
                 <label className="text-xs font-bold">Verified Consignment Advance ₹<input className={inp} inputMode="decimal" value={f.advance} onChange={e => setF({ ...f, advance: e.target.value })} /></label>
-                <label className="text-xs font-bold">Verified Cumulative Return Received ₹<input className={inp} inputMode="decimal" value={f.received} onChange={e => setF({ ...f, received: e.target.value })} /></label>
-                <p className="text-sm font-black sm:col-span-2">Balance as per Company Records: ₹{net.toLocaleString('en-IN')}</p>
+                <label className="text-xs font-bold">Verified Amount Received ₹<input className={inp} inputMode="decimal" value={f.received} onChange={e => setF({ ...f, received: e.target.value })} /></label>
+                <p className="text-sm font-black sm:col-span-2">Balance as per Company Records: {fmtINR(net)}</p>
                 <label className="text-xs font-bold">Bank Ledger Folio / UTR Ref<input className={inp} value={f.bankRef} onChange={e => setF({ ...f, bankRef: e.target.value })} /></label>
                 <label className="text-xs font-bold">Verification Officer<input className={inp} value={f.officer} onChange={e => setF({ ...f, officer: e.target.value })} /></label>
                 <label className="text-xs font-bold">Audit Date<input type="date" className={inp} value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>

@@ -1,4 +1,5 @@
 import DistrictAdminLinks from './DistrictAdminLinks';
+import { fmtDate, fmtDateTime, fmtINR, fmtId, fmtNum } from '../lib/format';
 import ClaimVerifierAccounts from './ClaimVerifierAccounts';
 import ClaimDiagnose from './ClaimDiagnose';
 import ClaimVerificationPanel from './ClaimVerificationPanel';
@@ -468,31 +469,9 @@ export default function AdminDashboard({
     };
   };
 
-  const getDisplayDateStr = (val: any): string => {
-    if (!val) return 'N/A';
-    if (typeof val.toDate === 'function') {
-      try { return val.toDate().toLocaleDateString('en-IN'); } catch (e) {}
-    }
-    if (val.seconds || val._seconds) {
-      const s = val.seconds ?? val._seconds;
-      return new Date(s * 1000).toLocaleDateString('en-IN');
-    }
-    const d = new Date(val);
-    return isNaN(d.getTime()) ? String(val) : d.toLocaleDateString('en-IN');
-  };
+  const getDisplayDateStr = (val: any): string => fmtDate(val, 'N/A');
 
-  const getDisplayDateTimeStr = (val: any): string => {
-    if (!val) return 'N/A';
-    if (typeof val.toDate === 'function') {
-      try { return val.toDate().toLocaleString('en-IN'); } catch (e) {}
-    }
-    if (val.seconds || val._seconds) {
-      const s = val.seconds ?? val._seconds;
-      return new Date(s * 1000).toLocaleString('en-IN');
-    }
-    const d = new Date(val);
-    return isNaN(d.getTime()) ? String(val) : d.toLocaleString('en-IN');
-  };
+  const getDisplayDateTimeStr = (val: any): string => fmtDateTime(val, 'N/A');
 
   const getComboClaimsForClaim = (claim: any, allClaims: any[]): any[] => {
     if (!claim) return [];
@@ -513,73 +492,10 @@ export default function AdminDashboard({
     return matching.length > 1;
   };
 
-  const formatClaimDate = (createdAt: any): string => {
-    if (!createdAt) return 'N/A';
-    
-    if (typeof createdAt.toDate === 'function') {
-      try {
-        return createdAt.toDate().toLocaleDateString('en-IN');
-      } catch (e) {
-        console.warn("toDate failed:", e);
-      }
-    }
-    
-    if (typeof createdAt === 'string' || typeof createdAt === 'number') {
-      const d = new Date(createdAt);
-      if (!isNaN(d.getTime())) {
-        return d.toLocaleDateString('en-IN');
-      }
-    }
-    
-    const secs = createdAt.seconds ?? createdAt._seconds;
-    if (typeof secs === 'number') {
-      const d = new Date(secs * 1000);
-      if (!isNaN(d.getTime())) {
-        return d.toLocaleDateString('en-IN');
-      }
-    }
+  // v5: DD/MM/YYYY everywhere; handles client & JSON (_seconds) timestamps; never "[object Object]"
+  const formatClaimDate = (createdAt: any): string => fmtDate(createdAt, '—');
 
-    const fallbackDate = new Date(createdAt);
-    if (!isNaN(fallbackDate.getTime())) {
-      return fallbackDate.toLocaleDateString('en-IN');
-    }
-
-    return 'N/A';
-  };
-
-  const formatClaimDateTime = (createdAt: any): string => {
-    if (!createdAt) return 'N/A';
-    
-    if (typeof createdAt.toDate === 'function') {
-      try {
-        return createdAt.toDate().toLocaleString('en-IN');
-      } catch (e) {
-        console.warn("toDate failed:", e);
-      }
-    }
-    
-    if (typeof createdAt === 'string' || typeof createdAt === 'number') {
-      const d = new Date(createdAt);
-      if (!isNaN(d.getTime())) {
-        return d.toLocaleString('en-IN');
-      }
-    }
-    
-    const secs = createdAt.seconds ?? createdAt._seconds;
-    if (typeof secs === 'number') {
-      const d = new Date(secs * 1000);
-      if (!isNaN(d.getTime())) {
-        return d.toLocaleString('en-IN');
-      }
-    }
-
-    const fallbackDate = new Date(createdAt);
-    if (!isNaN(fallbackDate.getTime())) {
-      return fallbackDate.toLocaleString('en-IN');
-    }
-
-    return 'N/A';
-  };
+  const formatClaimDateTime = (createdAt: any): string => fmtDateTime(createdAt, '—');
 
   const formatClaimCategories = (categories: any): string => {
     if (!categories) return '';
@@ -2695,7 +2611,7 @@ export default function AdminDashboard({
         'Verification Status': claim.verificationStatus || 'PENDING_VERIFICATION',
         'Verified By': claim.verifiedBy || '',
         'Notes / Remarks': claim.notes || '',
-        'Submitted Date': claim.createdAt?.toDate ? claim.createdAt.toDate().toLocaleString('en-IN') : (claim.submittedAt || claim.createdAt || ''),
+        'Submitted Date': fmtDateTime(claim.submittedAt || claim.createdAt, ''),
         'Last Updated': claim.updatedAt?.toDate ? claim.updatedAt.toDate().toLocaleString('en-IN') : (claim.updatedAt || '')
       };
     });
@@ -4044,7 +3960,7 @@ export default function AdminDashboard({
                                         </Badge>
                                       )}
                                     </p>
-                                    <p className="text-[10px] text-slate-400 font-medium">HR: {m.highrichId || 'N/A'}</p>
+                                    <p className="text-[10px] text-slate-400 font-medium">HR: {fmtId(m.highrichId)}</p>
                                   </div>
                                 </div>
                               </TableCell>
@@ -4521,16 +4437,16 @@ export default function AdminDashboard({
                                     </TableCell>
                                     <TableCell>
                                       <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
-                                        {c.highrichId || 'N/A'}
+                                        {fmtId(c.highrichId)}
                                       </span>
                                     </TableCell>
                                     <TableCell>
                                       <div className="text-xs">
-                                        <span className="font-mono font-bold text-slate-600">₹{(c.totalPaid || 0).toLocaleString('en-IN')}</span>
+                                        <span className="font-mono font-bold text-slate-600">₹{fmtNum(c.totalPaid)}</span>
                                         <span className="text-slate-400 mx-1">/</span>
-                                        <span className="font-mono font-bold text-emerald-600">₹{(c.totalReceived || 0).toLocaleString('en-IN')}</span>
+                                        <span className="font-mono font-bold text-emerald-600">₹{fmtNum(c.totalReceived)}</span>
                                         <span className="text-slate-400 mx-1">/</span>
-                                        <span className="font-mono font-black text-brand-magenta">₹{(c.totalPending || 0).toLocaleString('en-IN')}</span>
+                                        <span className="font-mono font-black text-brand-magenta">₹{fmtNum(c.totalPending)}</span>
                                       </div>
                                     </TableCell>
                                     <TableCell>
@@ -4565,7 +4481,7 @@ export default function AdminDashboard({
                                           className={cn("h-7 px-2 text-[8.5px] font-black uppercase rounded-lg", c.companyVerification ? "text-emerald-800 border-emerald-600 bg-emerald-50" : "text-blue-700 border-blue-600/40 hover:bg-blue-50")}
                                           title="Company verification: type the verified amounts"
                                         >
-                                          {c.companyVerification ? `✔ Verified ₹${Number(c.companyVerification.finalNetBalance || 0).toLocaleString('en-IN')}` : 'Verification'}
+                                          {c.companyVerification ? `✔ Verified ₹${NumberfmtNum(c.companyVerification.finalNetBalance)}` : 'Verification'}
                                         </Button>
                                         {/* Court Print */}
                                         <Button
@@ -4700,7 +4616,7 @@ export default function AdminDashboard({
                                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full lg:w-auto min-w-0">
                                   <div className="text-left sm:text-right font-mono">
                                     <p className="text-[9px] font-bold text-slate-400 uppercase">Group Balance as stated</p>
-                                    <p className="text-base font-black text-brand-magenta">₹{(grp.totalPending || 0).toLocaleString('en-IN')}</p>
+                                    <p className="text-base font-black text-brand-magenta">₹{fmtNum(grp.totalPending)}</p>
                                   </div>
                                   <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
                                     {/* Court Combo Print */}
@@ -4756,11 +4672,11 @@ export default function AdminDashboard({
                                       <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
                                         <span className="font-mono text-slate-400 shrink-0">#{cidx + 1}</span>
                                         <span className="font-extrabold text-slate-800 break-words">{clm.userName}</span>
-                                        <span className="font-mono text-slate-500 font-bold bg-slate-100 px-1.5 py-0.5 rounded text-[10px] shrink-0">{clm.highrichId || 'N/A'}</span>
+                                        <span className="font-mono text-slate-500 font-bold bg-slate-100 px-1.5 py-0.5 rounded text-[10px] shrink-0">{fmtId(clm.highrichId)}</span>
                                       </div>
                                       <div className="flex items-center justify-between sm:justify-end gap-3 font-mono font-bold">
-                                        <span className="text-slate-600">₹{(clm.totalPaid || 0).toLocaleString('en-IN')}</span>
-                                        <span className="text-brand-magenta">₹{(clm.totalPending || 0).toLocaleString('en-IN')}</span>
+                                        <span className="text-slate-600">₹{fmtNum(clm.totalPaid)}</span>
+                                        <span className="text-brand-magenta">₹{fmtNum(clm.totalPending)}</span>
                                         <div className="flex items-center gap-1 shrink-0">
                                           <Button variant="outline" size="sm" onClick={() => setVerifyingClaim(clm)} className={cn("h-6 px-1.5 text-[8px] font-black uppercase", clm.companyVerification ? "text-emerald-800 border-emerald-600 bg-emerald-50" : "text-blue-700 border-blue-600/40")}>
                                             {clm.companyVerification ? '✔ Verified' : 'Verification'}
@@ -4800,8 +4716,8 @@ export default function AdminDashboard({
                                 <TableRow key={ac.id || idx}>
                                   <TableCell className="font-extrabold text-xs text-slate-800">{ac.userName}</TableCell>
                                   <TableCell className="font-mono text-xs text-slate-600 font-bold">{ac.userMobile}</TableCell>
-                                  <TableCell className="font-mono text-xs text-slate-700">{ac.highrichId || 'N/A'}</TableCell>
-                                  <TableCell className="font-mono text-xs font-black text-brand-magenta">₹{(ac.totalPending || 0).toLocaleString('en-IN')}</TableCell>
+                                  <TableCell className="font-mono text-xs text-slate-700">{fmtId(ac.highrichId)}</TableCell>
+                                  <TableCell className="font-mono text-xs font-black text-brand-magenta">₹{fmtNum(ac.totalPending)}</TableCell>
                                   <TableCell className="text-right">
                                     <Button variant="outline" size="sm" onClick={() => setSelectedClaim(ac)} className="h-7 text-xs font-bold">
                                       <Eye className="w-3 h-3 mr-1" /> View
@@ -5654,7 +5570,7 @@ export default function AdminDashboard({
                     </Badge>
                   </DialogTitle>
                   <DialogDescription className="text-xs font-bold text-slate-400">
-                    Highrich ID: {selectedClaim.highrichId || 'N/A'} • Submitted: {formatClaimDate(selectedClaim.createdAt)}
+                    Highrich ID: {fmtId(selectedClaim.highrichId)} • Submitted: {formatClaimDate(selectedClaim.createdAt)}
                   </DialogDescription>
                 </DialogHeader>
 
@@ -5662,9 +5578,9 @@ export default function AdminDashboard({
                   <DetailItem label="Member Name" value={selectedClaim.userName || 'N/A'} />
                   <DetailItem label="Mobile Number" value={selectedClaim.userMobile || 'N/A'} />
                   <DetailItem label="District" value={selectedClaim.userDistrict || 'N/A'} />
-                  <DetailItem label="Total Paid" value={`₹${(selectedClaim.totalPaid || 0).toLocaleString('en-IN')}`} />
-                  <DetailItem label="Total Received" value={`₹${(selectedClaim.totalReceived || 0).toLocaleString('en-IN')}`} />
-                  <DetailItem label="Balance Pending" value={`₹${(selectedClaim.totalPending || 0).toLocaleString('en-IN')}`} />
+                  <DetailItem label="Total Paid" value={fmtINR(selectedClaim.totalPaid)} />
+                  <DetailItem label="Total Received" value={fmtINR(selectedClaim.totalReceived)} />
+                  <DetailItem label="Balance Pending" value={fmtINR(selectedClaim.totalPending)} />
                 </div>
 
                 {selectedClaim.sponsorName && (

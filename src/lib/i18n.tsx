@@ -488,13 +488,13 @@ export const staticTranslations: TranslationDictionary = {
   },
   "unified_services_title": {
     ml: "അംഗത്വ, കാർഡ് പുതുക്കൽ & സാമ്പത്തിക വിവര പോർട്ടൽ",
-    en: "Membership, Renewal & Settlement Portals",
-    hi: "सदस्यता, नवीनीकरण और सेटलमेंट पोर्टल"
+    en: "Membership, Renewal & Member Statement Portals",
+    hi: "सदस्यता, नवीनीकरण और सदस्य विवरण पोर्टल"
   },
   "unified_services_desc": {
-    ml: "പുതിയ അംഗത്വം എടുക്കാനും, നിലവിലെ കാർഡ് പുതുക്കാനും, സാമ്പത്തിക ക്ലെയിം/സെറ്റിൽമെന്റ് വിവരങ്ങൾ സമർപ്പിക്കാനും താഴെയുള്ള സേവനങ്ങൾ ഉപയോഗിക്കുക.",
-    en: "Select a service below for New Registration, Annual Card Renewal, or Financial Settlement Data Submission.",
-    hi: "नया पंजीकरण, वार्षिक कार्ड नवीनीकरण या वित्तीय निपटान डेटा जमा करने के लिए नीचे दी गई सेवा का चयन करें।"
+    ml: "പുതിയ അംഗത്വം എടുക്കാനും, നിലവിലെ കാർഡ് പുതുക്കാനും, സാമ്പത്തിക വിവരങ്ങൾ (Member Statement) സമർപ്പിക്കാനും താഴെയുള്ള സേവനങ്ങൾ ഉപയോഗിക്കുക.",
+    en: "Select a service below for New Registration, Annual Card Renewal, or Member Statement Submission.",
+    hi: "नया पंजीकरण, वार्षिक कार्ड नवीनीकरण या सदस्य विवरण जमा करने के लिए नीचे दी गई सेवा का चयन करें।"
   },
   "card_new_membership_title": {
     ml: "പുതിയ അംഗത്വം (New Membership)",

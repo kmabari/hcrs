@@ -20,7 +20,7 @@ const emptyForm: FormState = {
 
 const sections: Array<{ key: VideoField; heading: string; help: string }> = [
   { key: 'home', heading: 'Home Page Main Video', help: 'ഇപ്പോൾ പ്രധാനമായ ഏറ്റവും പുതിയ വീഡിയോ ഹോം പേജിൽ കാണിക്കും.' },
-  { key: 'verification', heading: 'Verification Form Help Video', help: 'Verification / Settlement Form തുറക്കുന്ന ഭാഗത്ത് ഈ വീഡിയോ മാത്രം കാണിക്കും.' },
+  { key: 'verification', heading: 'Verification Form Help Video', help: 'Verification / Statement Form തുറക്കുന്ന ഭാഗത്ത് ഈ വീഡിയോ മാത്രം കാണിക്കും.' },
   { key: 'janamail', heading: 'Janamail Help Video', help: 'Operation Janamail പേജിൽ ഉപയോഗരീതി വിശദീകരിക്കുന്ന വീഡിയോ കാണിക്കും.' }
 ];
 

@@ -4599,7 +4599,7 @@ export default function App() {
                                       ? getCourtComboHtml(user, userSubmittedClaims)
                                       : getSingleCourtClaimHtml(user, userSubmittedClaims[selectedCardClaimTab], 1, 1)
                                   }
-                                  title="Official Court Statement Document"
+                                  title="Printable Member Statement"
                                   className="w-full h-full border-0 bg-white"
                                 />
                               </div>
@@ -5094,7 +5094,7 @@ export default function App() {
                               className="h-10 sm:h-11 px-4 sm:px-5 rounded-xl font-black bg-[#003366] hover:bg-[#002244] text-white text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
                             >
                               <FileText className="w-4 h-4 text-amber-300" />
-                              <span>സെറ്റിൽമെന്റ് ഫോം പൂരിപ്പിക്കുക</span>
+                              <span>സ്റ്റേറ്റ്മെന്റ് ഫോം പൂരിപ്പിക്കുക</span>
                             </Button>
                           ) : userSubmittedClaims.length < 4 ? (
                             <Button
@@ -5151,12 +5151,12 @@ export default function App() {
                           <p className="text-xl sm:text-xl md:text-2xl lg:text-3xl font-black text-amber-300 tracking-tight font-mono my-0.5 sm:my-0 break-words">
                             ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPending) || 0), 0).toLocaleString('en-IN')}
                           </p>
-                          <span className="text-[9px] text-slate-300 font-bold block leading-tight">Net Balance Pending for Settlement</span>
+                          <span className="text-[9px] text-slate-300 font-bold block leading-tight">Balance as stated by member</span>
                         </div>
 
                         <div className="bg-white/5 rounded-xl sm:rounded-2xl p-3 sm:p-4 border border-white/5 flex flex-col justify-between min-w-0 sm:gap-2">
                           <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-normal sm:tracking-wide text-slate-300 leading-snug break-words">
-                            ആകെ നൽകിയ തുക <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 block sm:inline sm:ml-1">(Total Deposited)</span>
+                            ആകെ നൽകിയ തുക <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 block sm:inline sm:ml-1">(Consignment Advance Paid)</span>
                           </p>
                           <p className="text-lg sm:text-lg md:text-xl lg:text-2xl font-black text-white tracking-tight font-mono my-0.5 sm:my-0 break-words">
                             ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPaid) || 0), 0).toLocaleString('en-IN')}
