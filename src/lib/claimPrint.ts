@@ -2111,33 +2111,15 @@ export const downloadCourtComboPdf = async (primaryMember: any, memberClaims: an
       throw new Error('Generated PDF blob is empty');
     }
 
-    // 2. Direct blob trigger to guarantee native download across all devices
+    // 2. Single plain download. (Old code opened target="_blank" and fired three triggers;
+    //    on Android in-app browsers / Firefox that showed an empty about:blank page.)
     const blobUrl = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement('a');
     downloadAnchor.href = blobUrl;
     downloadAnchor.download = fileName;
-    downloadAnchor.target = '_blank';
-    downloadAnchor.rel = 'noopener noreferrer';
     downloadAnchor.style.display = 'none';
     document.body.appendChild(downloadAnchor);
-
-    // Dispatch real click event for full browser compatibility
-    const clickEvt = new MouseEvent('click', {
-      bubbles: true,
-      cancelable: true,
-      view: window
-    });
-    downloadAnchor.dispatchEvent(clickEvt);
     downloadAnchor.click();
-
-    // Also trigger jsPDF built-in save as secondary guarantee where available
-    try {
-      if (typeof pdf.save === 'function') {
-        pdf.save(fileName);
-      }
-    } catch {
-      // Ignore if pdf.save is redundant with anchor click
-    }
 
     // Clean up without revoking URL too early
     setTimeout(() => {
