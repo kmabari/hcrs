@@ -557,9 +557,9 @@ export const staticTranslations: TranslationDictionary = {
     hi: "यह पोर्टल योजना, समन्वय और सहायता के लिए सदस्यों से वित्तीय जानकारी एकत्र करने और सत्यापित करने के लिए है।"
   },
   "card_registry_btn": {
-    ml: "Settlement Form",
-    en: "Settlement Form",
-    hi: "Settlement Form"
+    ml: "Member Statement Form",
+    en: "Member Statement Form",
+    hi: "Member Statement Form"
   },
   "btn_next_update": {
     ml: "അടുത്ത അപ്ഡേഷൻ (NEXT)",

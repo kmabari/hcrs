@@ -25,7 +25,7 @@ export default function ClaimVerifyDialog({ claim, officerName = '', onClose, on
   const inp = 'w-full border-2 rounded-lg px-2 py-1.5 text-sm font-mono';
 
   const send = async () => {
-    if (advance === '' || received === '') return toast.error('Verified Advance, Verified Received എന്നിവ നൽകുക.');
+    if (advance === '' || received === '') return toast.error('Verified Consignment Advance, Verified Amount Received എന്നിവ നൽകുക.');
     setSaving(true);
     try {
       const res = await authenticatedFetch('/api/claim-verification/save', {
@@ -59,7 +59,7 @@ export default function ClaimVerifyDialog({ claim, officerName = '', onClose, on
 
           <div className="rounded-xl border-2 border-emerald-300 p-3 space-y-2">
             <p className="text-xs font-black uppercase text-emerald-700">Company verified (type here)</p>
-            <label className="block text-[11px] font-bold text-slate-600">Verified Advance Paid ₹
+            <label className="block text-[11px] font-bold text-slate-600">Verified Consignment Advance ₹
               <input className={inp} inputMode="decimal" value={advance} onChange={e => setAdvance(e.target.value)} placeholder={String(claimedPaid)} />
             </label>
             <label className="block text-[11px] font-bold text-slate-600">Verified Amount Received ₹

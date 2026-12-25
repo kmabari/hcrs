@@ -2653,7 +2653,7 @@ export default function AdminDashboard({
         'Sl No': index + 1,
         'Firestore Claim ID': claim.id || '',
         'Claim Token': claim.tokenNo || claim.serialNo || '',
-        'Claimant Name': claim.userName || member?.name || '',
+        'Member Name': claim.userName || member?.name || '',
         'Relation': claim.relationLabel || claim.relation || 'Self',
         'Mobile Number': claim.userMobile || member?.mobile || '',
         'Member ID': claim.membershipId || member?.membershipId || '',
@@ -4419,7 +4419,7 @@ export default function AdminDashboard({
                 {/* Stat Summaries */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <StatsCard title="Total Claims" value={actualClaims.length} icon={<FileText />} color="brand-blue" />
-                  <StatsCard title="Total Pending" value={claimStats.totalPending} icon={<IndianRupee />} color="brand-magenta" />
+                  <StatsCard title="Balance as stated" value={claimStats.totalPending} icon={<IndianRupee />} color="brand-magenta" />
                   <StatsCard title="Emergency Cases" value={claimStats.emergencyCount} icon={<AlertCircle />} color="red" />
                   <StatsCard title="Combo Groups" value={comboGroups.length} icon={<Users />} color="green" />
                 </div>
@@ -4476,7 +4476,7 @@ export default function AdminDashboard({
                           <TableHeader className="bg-slate-50">
                             <TableRow>
                               <TableHead className="w-12 text-[10px] font-black uppercase text-slate-400">#</TableHead>
-                              <TableHead className="text-[10px] font-black uppercase text-slate-400">Claimant Details</TableHead>
+                              <TableHead className="text-[10px] font-black uppercase text-slate-400">Member Details</TableHead>
                               <TableHead className="text-[10px] font-black uppercase text-slate-400">Highrich ID</TableHead>
                               <TableHead className="text-[10px] font-black uppercase text-slate-400">Paid / Received / Pending</TableHead>
                               <TableHead className="text-[10px] font-black uppercase text-slate-400">Status</TableHead>
@@ -4698,7 +4698,7 @@ export default function AdminDashboard({
 
                                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full lg:w-auto min-w-0">
                                   <div className="text-left sm:text-right font-mono">
-                                    <p className="text-[9px] font-bold text-slate-400 uppercase">Group Total Pending</p>
+                                    <p className="text-[9px] font-bold text-slate-400 uppercase">Group Balance as stated</p>
                                     <p className="text-base font-black text-brand-magenta">₹{(grp.totalPending || 0).toLocaleString('en-IN')}</p>
                                   </div>
                                   <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">

@@ -91,7 +91,7 @@ function ClaimSerialGuide({ formLang = 'bilingual' }: { formLang?: FormLanguage 
         <div className="flex justify-between items-start border-b border-dashed border-slate-200 pb-2.5 mb-2.5 gap-2">
           <div className="min-w-0">
             <p className="text-[8px] font-black tracking-tight text-slate-800 uppercase truncate">HIGHRICH CONSIGNMENT CLAIM</p>
-            <p className="text-[6px] text-slate-400 mt-0.5">FORM NO. 1 / ക്ലെയിം ഫോം</p>
+            <p className="text-[6px] text-slate-400 mt-0.5">FORM NO. 1 / സ്റ്റേറ്റ്മെന്റ് ഫോം</p>
           </div>
           {/* Highlighted Serial No block with pulse */}
           <div className="border border-dashed border-rose-500 bg-rose-50 px-2 py-1.5 rounded-lg text-right animate-pulse relative shrink-0">
@@ -312,7 +312,7 @@ const MissingFieldsBanner = ({
             {title}
           </h4>
           <p className="text-[11px] font-bold text-rose-900 mt-0.5">
-            ക്ലെയിം ഫോം വിജയകരമായി സമർപ്പിക്കാൻ താഴെ പറയുന്ന {missing.length} വിവരങ്ങൾ പൂരിപ്പിക്കുക (പൂരിപ്പിക്കാൻ ഓരോന്നിലും ക്ലിക്ക് ചെയ്യുക):
+            സ്റ്റേറ്റ്മെന്റ് ഫോം വിജയകരമായി സമർപ്പിക്കാൻ താഴെ പറയുന്ന {missing.length} വിവരങ്ങൾ പൂരിപ്പിക്കുക (പൂരിപ്പിക്കാൻ ഓരോന്നിലും ക്ലിക്ക് ചെയ്യുക):
           </p>
         </div>
       </div>
@@ -666,10 +666,10 @@ function CompanyVerifiedBlock({ claim }: { claim: any }) {
     <div className="mt-2 rounded-xl border-2 border-emerald-600 bg-emerald-50 p-3 text-xs">
       <p className="font-black uppercase text-emerald-800 mb-1.5">✔ Company Verified (കമ്പനി പരിശോധിച്ച തുക)</p>
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-        <div><span className="text-[10px] text-slate-500 font-bold block">Verified Advance</span><span className="font-black">{money(cv.advanceAmount)}</span></div>
-        <div><span className="text-[10px] text-slate-500 font-bold block">Verified Return</span><span className="font-black">{money(cv.returnReceived)}</span></div>
-        <div><span className="text-[10px] text-slate-500 font-bold block">Verified Balance</span><span className="font-black text-emerald-800">{money(cv.finalNetBalance)}</span></div>
-        <div><span className="text-[10px] text-slate-500 font-bold block">Bank Ref / Date</span><span className="font-mono font-bold break-all">{cv.bankRef || '—'} {cv.auditDate ? `• ${cv.auditDate}` : ''}</span></div>
+        <div><span className="text-[10px] text-slate-500 font-bold block">Verified Consignment Advance</span><span className="font-black">{money(cv.advanceAmount)}</span></div>
+        <div><span className="text-[10px] text-slate-500 font-bold block">Verified Amount Received</span><span className="font-black">{money(cv.returnReceived)}</span></div>
+        <div><span className="text-[10px] text-slate-500 font-bold block">Balance as per Company Records</span><span className="font-black text-emerald-800">{money(cv.finalNetBalance)}</span></div>
+        <div><span className="text-[10px] text-slate-500 font-bold block">Verification Ref / Verified on</span><span className="font-mono font-bold break-all">{cv.bankRef || '—'} {cv.auditDate ? `• ${cv.auditDate}` : ''}</span></div>
       </div>
       <p className="mt-1.5 text-[10px] text-slate-600">ഈ തുക അച്ചടിച്ച ക്ലെയിം ഫോമിന്റെ Section 4-ൽ ഉണ്ട്. Print / Download ചെയ്യുമ്പോൾ ലഭിക്കും.</p>
     </div>
@@ -982,12 +982,14 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
   const t = (en: string, ml: string): string => {
     if (formLang === 'english') return en;
     if (formLang === 'malayalam') return ml;
+    if (/\([A-Za-z][^()]*\)\s*$/.test(ml)) return ml; // Malayalam text already carries its English term
     return `${ml} (${en})`;
   };
 
   const tLabel = (en: string, ml: string): string => {
     if (formLang === 'english') return en;
     if (formLang === 'malayalam') return ml;
+    if (/\([A-Za-z][^()]*\)\s*$/.test(ml)) return ml; // Malayalam text already carries its English term
     return `${ml} (${en})`;
   };
 
@@ -2152,7 +2154,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
       : (childSelected && (!hasChild || editingChild));
 
     if (!shouldProcessSelf && !shouldProcessSpouse && !shouldProcessParent && !shouldProcessChild) {
-      toast.error('ദയവായി കുറഞ്ഞത് ഒരു ക്ലെയിം ഫോം എങ്കിലും തിരഞ്ഞെടുക്കുക.');
+      toast.error('ദയവായി കുറഞ്ഞത് ഒരു സ്റ്റേറ്റ്മെന്റ് ഫോം എങ്കിലും തിരഞ്ഞെടുക്കുക.');
       return;
     }
 
@@ -2969,13 +2971,13 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   🛡️ <span>{t('For Admin Follow-up Only', 'അഡ്മിൻ ഫോളോ-അപ്പ് വിവരങ്ങൾ')}</span>
                 </div>
                 {formIdSuffix !== 'self' && (
-                  <Badge className="bg-amber-100 text-amber-950 border border-amber-300 text-[9.5px] sm:text-[11px] font-black px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg">
+                  <Badge className="whitespace-normal h-auto text-left max-w-full bg-amber-100 text-amber-950 border border-amber-300 text-[9.5px] sm:text-[11px] font-black px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg">
                     {personTitle}: {personName}
                   </Badge>
                 )}
               </div>
-              <Badge className="bg-amber-100 text-amber-950 border border-amber-300 font-black text-[8.5px] sm:text-[10px] uppercase">
-                🔒 {t('Excluded from Official Advocate Print', 'ഔദ്യോഗിക കോർട്ട് പ്രിന്റിൽ വരില്ല')}
+              <Badge className="whitespace-normal h-auto text-left max-w-full bg-amber-100 text-amber-950 border border-amber-300 font-black text-[8.5px] sm:text-[10px] uppercase">
+                🔒 {t('Not in member print – HCRS internal', 'അംഗത്തിന്റെ പ്രിന്റിൽ വരില്ല – HCRS ആഭ്യന്തരം')}
               </Badge>
             </div>
 
@@ -3162,24 +3164,24 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   📜 <span>{t('5. Customer Declaration & Confirmation', '5. കസ്റ്റമർ സാക്ഷ്യപത്രവും സ്ഥിരീകരണവും')}</span>
                 </div>
                 {formIdSuffix !== 'self' && (
-                  <Badge className="bg-amber-100 text-amber-950 border border-amber-300 text-[9.5px] sm:text-[11px] font-black px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg">
+                  <Badge className="whitespace-normal h-auto text-left max-w-full bg-amber-100 text-amber-950 border border-amber-300 text-[9.5px] sm:text-[11px] font-black px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg">
                     {personTitle}: {personName}
                   </Badge>
                 )}
               </div>
               {!curConsent ? (
-                <Badge className="bg-rose-500 hover:bg-rose-600 text-white font-black text-[8.5px] sm:text-[9px] uppercase px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg animate-bounce">
+                <Badge className="whitespace-normal h-auto text-left max-w-full bg-rose-500 hover:bg-rose-600 text-white font-black text-[8.5px] sm:text-[9px] uppercase px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg animate-bounce">
                   ⚠️ {t('Confirmation Required *', 'സ്ഥിരീകരണം നിർബന്ധം *')}
                 </Badge>
               ) : (
-                <Badge className="bg-emerald-600 text-white font-black text-[8.5px] sm:text-[9px] uppercase px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg flex items-center gap-1">
+                <Badge className="whitespace-normal h-auto text-left max-w-full bg-emerald-600 text-white font-black text-[8.5px] sm:text-[9px] uppercase px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-md sm:rounded-lg flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" /> {t('Conditions Confirmed & Verified', 'സ്ഥിരീകരിച്ചു')}
                 </Badge>
               )}
             </div>
 
             {/* Declaration Text Box */}
-            <div className="p-2.5 sm:p-4 rounded-lg sm:rounded-2xl bg-slate-50 border border-slate-200 text-slate-800 text-[10.5px] sm:text-xs md:text-sm leading-relaxed font-semibold text-justify space-y-2 sm:space-y-3">
+            <div className="p-2.5 sm:p-4 rounded-lg sm:rounded-2xl bg-slate-50 border border-slate-200 text-slate-800 text-[10.5px] sm:text-xs md:text-sm leading-relaxed font-semibold text-left sm:text-justify space-y-2 sm:space-y-3">
               {formLang === 'english' ? (
                 <>
                   <p>
@@ -3266,7 +3268,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   </div>
                 </div>
                 <div className="shrink-0">
-                  <Badge className="bg-slate-200/80 text-slate-700 text-[8px] sm:text-[9px] font-bold border-0 px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
+                  <Badge className="whitespace-normal h-auto text-left max-w-full bg-slate-200/80 text-slate-700 text-[8px] sm:text-[9px] font-bold border-0 px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
                     {t('Auto-filled', 'ഓട്ടോമാറ്റിക്')}
                   </Badge>
                 </div>
@@ -3288,7 +3290,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   </div>
                 </div>
                 <div className="shrink-0">
-                  <Badge className="bg-blue-50 text-[#003366] text-[8px] sm:text-[9px] font-bold border border-blue-200 px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
+                  <Badge className="whitespace-normal h-auto text-left max-w-full bg-blue-50 text-[#003366] text-[8px] sm:text-[9px] font-bold border border-blue-200 px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
                     {t('Current Date', 'ഇന്നത്തെ തീയതി')}
                   </Badge>
                 </div>
@@ -3334,7 +3336,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 <div className="min-w-0">
                   <h3 className="text-xs sm:text-sm font-black uppercase tracking-tight text-white flex items-center gap-1.5 flex-wrap truncate">
                     <span className="truncate">Financial Information</span>
-                    <Badge className="bg-amber-400 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 tracking-wider shrink-0">
+                    <Badge className="whitespace-normal h-auto text-left max-w-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 tracking-wider shrink-0">
                       {submittedClaims.length} Page{submittedClaims.length > 1 ? 's' : ''}
                     </Badge>
                   </h3>
@@ -3853,7 +3855,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               <h4 className="text-[11.5px] sm:text-xs font-black text-slate-800 uppercase tracking-tight truncate">
                 {formLang === 'english' ? 'Form Display Language' : formLang === 'malayalam' ? 'ഫോം ഭാഷ' : 'ഫോം ഭാഷ (Form Language)'}
               </h4>
-              <p className="text-[9.5px] sm:text-[10px] font-bold text-slate-500 truncate">
+              <p className="text-[9.5px] sm:text-[10px] font-bold text-slate-500 break-words">
                 {formLang === 'english'
                   ? 'Print section always outputs pure English only'
                   : formLang === 'malayalam'
@@ -3916,12 +3918,12 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     <h3 className="text-sm sm:text-base font-black text-slate-900 uppercase tracking-tight truncate max-w-full">
                       {selfClaim?.userName || customerName || user.name}
                     </h3>
-                    <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black shrink-0 max-w-full">
+                    <Badge className="whitespace-normal h-auto text-left max-w-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black shrink-0 max-w-full">
                       {t('1. Self (സമർപ്പിച്ചു)', '1. സ്വന്തം (സമർപ്പിച്ചു)')}
                     </Badge>
                   </div>
                   <p className="text-[11px] font-bold text-emerald-800 flex flex-wrap items-center gap-1 sm:gap-1.5 mt-0.5 min-w-0">
-                    <span className="shrink-0">{t('Token / Serial No:', 'ഔദ്യോഗിക ടോക്കൺ നമ്പർ:')}</span>
+                    <span className="shrink-0">{t('Token / Serial No:', 'HCRS ടോക്കൺ നമ്പർ:')}</span>
                     <span className="font-mono bg-emerald-600 text-white px-2 py-0.5 rounded-lg text-xs font-black shadow-2xs break-all max-w-full">
                       {selfClaim?.tokenNo || selfClaim?.serialNo || 'SUBMITTED'}
                     </span>
@@ -3971,7 +3973,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 <span className="font-mono font-bold text-slate-800 break-all">{selfClaim?.userMobile || customerMobile || user.mobile || '—'}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
-                <span className="text-[10px] text-slate-500 font-bold block">{t('Total Pending', 'ആകെ മിച്ച തുക')}</span>
+                <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
                 <span className="font-black text-emerald-700">₹{(selfClaim?.totalPending || selfTotalPending || 0).toLocaleString('en-IN')}</span>
               </div>
             </div>
@@ -4009,7 +4011,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="min-w-0">
                 <h3 className="text-xs sm:text-base font-black text-slate-900 uppercase tracking-tight flex items-center gap-1.5 sm:gap-2 break-words">
-                  {t('1. Self Claim (Self Claimant)', '1. സ്വന്തം ക്ലെയിം (Self Claimant)')}
+                  {t('1. Self', '1. സ്വന്തം വിവരങ്ങൾ')}
                 </h3>
                 <p className="text-[9px] sm:text-xs font-bold text-amber-900 uppercase tracking-wider break-words">
                   {t('Primary Member Claim & Profile Details', 'പ്രധാന വ്യക്തിയുടെ ക്ലെയിം & വ്യക്തിഗത വിവരങ്ങൾ')}
@@ -4017,7 +4019,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black rounded-md sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1 shadow-2xs sm:shadow-xs">
+              <Badge className="whitespace-normal h-auto text-left max-w-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black rounded-md sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1 shadow-2xs sm:shadow-xs">
                 {t('Form 1 (Self)', 'ഫോം 1 (സ്വന്തം)')}
               </Badge>
               <Checkbox 
@@ -4040,23 +4042,23 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     </div>
                     <div>
                       <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide">
-                        {t('Claimant Profile Details (Auto-populated)', 'അപേക്ഷകന്റെ വ്യക്തിഗത & മേൽവിലാസ വിവരങ്ങൾ')}
+                        {t('Member Profile Details (Auto-populated)', 'അംഗത്തിന്റെ വ്യക്തിഗത & മേൽവിലാസ വിവരങ്ങൾ')}
                       </h4>
                       <p className="text-[9px] font-bold text-slate-400 uppercase">
                         {t('Verified Member Information', 'പ്രൊഫൈലിൽ നിന്നുള്ള വിവരങ്ങൾ')}
                       </p>
                     </div>
                   </div>
-                  <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold rounded-lg px-2 py-0.5">
+                  <Badge className="whitespace-normal h-auto text-left max-w-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold rounded-lg px-2 py-0.5">
                     {t('Auto-filled from Profile', 'പ്രൊഫൈലിൽ നിന്ന് ചേർത്തത്')}
                   </Badge>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Claimant Name Column */}
+                  {/* Member Name Column */}
                   <FormFieldBox 
                     id="field-customerName"
-                    label={tLabel('Claimant Name *', 'അപേക്ഷകന്റെ പേര് *')}
+                    label={tLabel('Member Name *', 'അംഗത്തിന്റെ പേര് *')}
                     icon="👤"
                     theme="blue"
                     required
@@ -4269,7 +4271,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     </div>
                     <div>
                       <h4 className="text-xs sm:text-xs font-black text-slate-800 uppercase tracking-wide">
-                        {t('Claim Amount & Investment Details', 'ക്ലെയിം തുക & നിക്ഷേപ വിവരങ്ങൾ')}
+                        {t('Consignment Advance & Amount Received Details', 'നൽകിയ തുകയുടെയും ലഭിച്ച തുകയുടെയും വിവരങ്ങൾ')}
                       </h4>
                       <p className="text-[9px] font-bold text-slate-400 uppercase">
                         {t('Category breakup or single total advance', 'കാറ്റഗറി തിരിച്ചുള്ളതോ മൊത്തത്തിലുള്ളതോ ആയ തുക')}
@@ -4328,7 +4330,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         </div>
                       </FormFieldBox>
                       <FormFieldBox 
-                        label={tLabel('Pending Balance (Auto)', 'മിച്ച തുക (ഓട്ടോമാറ്റിക്)')}
+                        label={tLabel('Balance as stated by member (Auto)', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി (ഓട്ടോമാറ്റിക്)')}
                         icon="⚖️"
                         theme="purple"
                       >
@@ -4428,7 +4430,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
                 {/* Amount mini-badge */}
                 <div className="bg-slate-900 text-white rounded-xl sm:rounded-2xl p-3 sm:p-3.5 flex justify-between items-center text-xs font-bold shadow-sm">
-                  <span className="text-slate-300 text-[11px] sm:text-xs font-bold">{t('Total Pending Amount:', 'ആകെ മിച്ച തുക:')}</span>
+                  <span className="text-slate-300 text-[11px] sm:text-xs font-bold">{t('Balance as stated by member:', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി:')}</span>
                   <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">₹{selfTotalPending.toLocaleString('en-IN')}</span>
                 </div>
               </CardContent>
@@ -4451,7 +4453,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   {t('Applicant Form Completed', 'അപേക്ഷകന്റെ ഫോം പൂർത്തിയായി')}
                 </div>
                 <p className="text-[10.5px] sm:text-[11px] text-slate-600">
-                  {t('Click below to submit this claim form immediately and get official token.', 'ഈ ക്ലെയിം ഫോം സമർപ്പിക്കാനും ഔദ്യോഗിക ടോക്കൺ നമ്പർ നേടാനും താഴെയുള്ള ബട്ടൺ അമർത്തുക.')}
+                  {t('Click below to submit this statement form immediately and get HCRS token.', 'ഈ സ്റ്റേറ്റ്മെന്റ് ഫോം സമർപ്പിക്കാനും HCRS ടോക്കൺ നമ്പർ നേടാനും താഴെയുള്ള ബട്ടൺ അമർത്തുക.')}
                 </p>
               </div>
               <Button
@@ -4465,9 +4467,9 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Clock className="w-4 h-4 animate-spin" /> {t('Saving Details...', 'വിവരങ്ങൾ സേവ് ചെയ്യുന്നു...')}
                       </span>
                     ) : (
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center justify-center gap-2 whitespace-normal text-center">
                         <CheckCircle2 className="w-5 h-5 text-amber-200" />
-                        {editingSelf ? t('Update Form 1 Details', 'ഫോം 1 അപ്ഡേറ്റ് ചെയ്യുക') : t('Submit Claim Form', 'ഫോം സബ്മിറ്റ് ചെയ്യുക')}
+                        {editingSelf ? t('Update Form 1 Details', 'ഫോം 1 അപ്ഡേറ്റ് ചെയ്യുക') : t('Submit Statement Form', 'ഫോം സബ്മിറ്റ് ചെയ്യുക')}
                         <ArrowRight className="w-4 h-4" />
                       </span>
                     )}
@@ -4488,7 +4490,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               <p className="text-slate-700 font-bold text-[11px] sm:text-xs leading-relaxed">
                 {t(
                   'If you also wish to include claim details for your family members, please select and fill the respective sections below in order: 2. Spouse (Wife/Husband), 3. Parent (Mother/Father), 4. Child (Son/Daughter). Each member will receive an individual official court serial register token.',
-                  'താങ്കളുടെ കുടുംബാംഗങ്ങളുടെ തുകകൾ കൂടി രേഖപ്പെടുത്താൻ ആഗ്രഹിക്കുന്നുവെങ്കിൽ താഴെ നൽകിയിട്ടുള്ള ക്രമത്തിൽ (2. ഭാര്യ / ഭർത്താവ്, 3. അമ്മ / അച്ഛൻ, 4. മകൻ / മകൾ) ആവശ്യമുള്ള ബോക്സ് ടിക്ക് ചെയ്ത് വിവരങ്ങൾ പൂരിപ്പിക്കുക. ഓരോ വ്യക്തിക്കും വ്യക്തിഗതമായ ഔദ്യോഗിക കോർട്ട് സീരിയൽ നമ്പർ ലഭിക്കുന്നതാണ്.'
+                  'താങ്കളുടെ കുടുംബാംഗങ്ങളുടെ തുകകൾ കൂടി രേഖപ്പെടുത്താൻ ആഗ്രഹിക്കുന്നുവെങ്കിൽ താഴെ നൽകിയിട്ടുള്ള ക്രമത്തിൽ (2. ഭാര്യ / ഭർത്താവ്, 3. അമ്മ / അച്ഛൻ, 4. മകൻ / മകൾ) ആവശ്യമുള്ള ബോക്സ് ടിക്ക് ചെയ്ത് വിവരങ്ങൾ പൂരിപ്പിക്കുക. ഓരോ വ്യക്തിക്കും വ്യക്തിഗതമായ HCRS രജിസ്ട്രേഷൻ ടോക്കൺ ലഭിക്കുന്നതാണ്.'
                 )}
               </p>
             </div>
@@ -4508,12 +4510,12 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     <h3 className="text-sm sm:text-base font-black text-slate-900 uppercase tracking-tight truncate max-w-full">
                       {spouseClaim?.userName || spouseName}
                     </h3>
-                    <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black shrink-0 max-w-full">
+                    <Badge className="whitespace-normal h-auto text-left max-w-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black shrink-0 max-w-full">
                       {spouseClaim?.relation === 'Wife' ? t('2. Wife (ഭാര്യ - സമർപ്പിച്ചു)', '2. ഭാര്യ (സമർപ്പിച്ചു)') : t('2. Husband (ഭർത്താവ് - സമർപ്പിച്ചു)', '2. ഭർത്താവ് (സമർപ്പിച്ചു)')}
                     </Badge>
                   </div>
                   <p className="text-[11px] font-bold text-emerald-800 flex flex-wrap items-center gap-1 sm:gap-1.5 mt-0.5 min-w-0">
-                    <span className="shrink-0">{t('Token / Serial No:', 'ഔദ്യോഗിക ടോക്കൺ നമ്പർ:')}</span>
+                    <span className="shrink-0">{t('Token / Serial No:', 'HCRS ടോക്കൺ നമ്പർ:')}</span>
                     <span className="font-mono bg-emerald-600 text-white px-2 py-0.5 rounded-lg text-xs font-black shadow-2xs break-all max-w-full">
                       {spouseClaim?.tokenNo || spouseClaim?.serialNo || 'SUBMITTED'}
                     </span>
@@ -4563,7 +4565,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 <span className="font-mono font-bold text-slate-800 break-all">{spouseClaim?.individualMobile || (spouseClaim?.memberMobile && spouseClaim?.memberMobile !== spouseClaim?.userMobile ? spouseClaim?.memberMobile : '') || spouseClaim?.userMobile || spouseMobile || '—'}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
-                <span className="text-[10px] text-slate-500 font-bold block">{t('Total Pending', 'ആകെ മിച്ച തുക')}</span>
+                <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
                 <span className="font-black text-emerald-700">₹{(spouseClaim?.totalPending || spouseTotalPending || 0).toLocaleString('en-IN')}</span>
               </div>
             </div>
@@ -4579,7 +4581,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Edit3 className="w-4 h-4 text-amber-700 shrink-0" />
                 <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide leading-tight">
-                  {t('Editing Form 2 (Spouse) Information', 'ഫോം 2 (ഭാര്യ / ഭർത്താവ് വിവരങ്ങൾ) എഡിറ്റ് ചെയ്യുന്നു')}
+                  {t('Editing Form 2 – Spouse Information', 'ഫോം 2 (ഭാര്യ / ഭർത്താവ് വിവരങ്ങൾ) എഡിറ്റ് ചെയ്യുന്നു')}
                 </span>
               </div>
               <Button
@@ -4601,16 +4603,16 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="min-w-0">
                 <h3 className="text-xs sm:text-base font-black text-slate-900 uppercase tracking-tight flex items-center gap-1.5 sm:gap-2 break-words">
-                  {t('2. SPOUSE CLAIM FORM (WIFE / HUSBAND)', '2. ഭാര്യ / ഭർത്താവ് ക്ലെയിം ഫോം')}
+                  {t('2. SPOUSE STATEMENT FORM (WIFE / HUSBAND)', '2. ഭാര്യ / ഭർത്താവ് സ്റ്റേറ്റ്മെന്റ് ഫോം')}
                 </h3>
                 <p className="text-[9px] sm:text-xs font-bold text-amber-900 uppercase tracking-wider break-words">
-                  {t('Spouse Settlement Claim Form', 'ഭാര്യ അല്ലെങ്കിൽ ഭർത്താവിന്റെ സെറ്റിൽമെന്റ് ഫോം')}
+                  {t('Spouse Statement Form', 'ഭാര്യ / ഭർത്താവ് സ്റ്റേറ്റ്മെന്റ് ഫോം')}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black rounded-md sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1 shadow-2xs sm:shadow-xs">
-                {t('Form 2 (Spouse)', 'ഫോം 2 (സ്പൗസ്)')}
+              <Badge className="whitespace-normal h-auto text-left max-w-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black rounded-md sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1 shadow-2xs sm:shadow-xs">
+                {t('Form 2 – Spouse', 'ഫോം 2 – ഭാര്യ/ഭർത്താവ്')}
               </Badge>
               <Checkbox 
                 checked={spouseSelected} 
@@ -4651,20 +4653,20 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 if (!spousePostOffice && po) setSpousePostOffice(po);
                 if (!spousePincode && pin) setSpousePincode(pin);
               }}
-              className="p-4 bg-amber-50/50 hover:bg-amber-50/80 border-2 border-dashed border-amber-300 rounded-2xl flex items-center justify-between cursor-pointer transition-all"
+              className="p-4 bg-amber-50/50 hover:bg-amber-50/80 border-2 border-dashed border-amber-300 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 cursor-pointer transition-all"
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                 <span className="text-lg">💍</span>
                 <div>
                   <p className="text-xs font-black text-slate-800">
                     {t('Click here to fill Spouse (Wife / Husband) Form', 'ഭാര്യ അല്ലെങ്കിൽ ഭർത്താവിന്റെ വിവരങ്ങൾ പൂരിപ്പിക്കാൻ ഇവിടെ ക്ലിക്ക് ചെയ്യുക')}
                   </p>
                   <p className="text-[10px] text-slate-500 font-bold">
-                    {t('Adds an individual court serial registry number for spouse (Address auto-filled from Main Applicant)', 'ഭാര്യ/ഭർത്താവിന് പ്രത്യേക ഔദ്യോഗിക കോർട്ട് നമ്പർ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
+                    {t('Adds an individual HCRS Registration Token for spouse (Address auto-filled from Main Applicant)', 'ഭാര്യ/ഭർത്താവിന് പ്രത്യേക ഔദ്യോഗിക കോർട്ട് നമ്പർ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
                   </p>
                 </div>
               </div>
-              <Button size="sm" variant="outline" className="text-xs font-bold border-amber-400 text-amber-800 bg-white">
+              <Button size="sm" variant="outline" className="text-xs font-bold border-amber-400 text-amber-800 bg-white w-full sm:w-auto whitespace-normal h-auto py-2">
                 {t('+ Open Form', '+ ഫോം തുറക്കുക')}
               </Button>
             </div>
@@ -4972,7 +4974,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     </FormFieldBox>
 
                     <FormFieldBox
-                      label={tLabel('Pending Balance (Auto)', 'മിച്ച തുക (ഓട്ടോമാറ്റിക്)')}
+                      label={tLabel('Balance as stated by member (Auto)', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി (ഓട്ടോമാറ്റിക്)')}
                       icon="⚖️"
                       badge={t('Auto', 'ഓട്ടോ')}
                       badgeType="info"
@@ -5078,7 +5080,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
                 {/* Amount mini-badge */}
                 <div className="bg-slate-900 text-white rounded-xl sm:rounded-2xl p-3 sm:p-4 flex justify-between items-center text-xs font-bold shadow-md">
-                  <span className="text-slate-300 text-[10.5px] sm:text-xs font-black uppercase tracking-wide">{t('Spouse Total Pending Amount:', 'ഭാര്യ / ഭർത്താവിന്റെ ആകെ മിച്ച തുക:')}</span>
+                  <span className="text-slate-300 text-[10.5px] sm:text-xs font-black uppercase tracking-wide">{t('Spouse Balance as stated:', 'ഭാര്യ / ഭർത്താവിന്റെ അംഗം രേഖപ്പെടുത്തിയ ബാക്കി:')}</span>
                   <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">₹{spouseTotalPending.toLocaleString('en-IN')}</span>
                 </div>
 
@@ -5095,7 +5097,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         {t('Spouse Form Completed', 'ഭാര്യ / ഭർത്താവിന്റെ ഫോം പൂർത്തിയായി')}
                       </div>
                       <p className="text-[10.5px] sm:text-[11px] text-slate-600">
-                        {t('Click below to submit claim form with spouse details.', 'ഭാര്യ / ഭർത്താവിന്റെ വിവരങ്ങളോടെ ക്ലെയിം ഫോം സമർപ്പിക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തുക.')}
+                        {t('Click below to submit statement form with spouse details.', 'ഭാര്യ / ഭർത്താവിന്റെ വിവരങ്ങളോടെ സ്റ്റേറ്റ്മെന്റ് ഫോം സമർപ്പിക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തുക.')}
                       </p>
                     </div>
                     <Button
@@ -5109,7 +5111,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Clock className="w-4 h-4 animate-spin" /> {t('Saving Details...', 'വിവരങ്ങൾ സേവ് ചെയ്യുന്നു...')}
                       </span>
                     ) : (
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center justify-center gap-2 whitespace-normal text-center">
                         <CheckCircle2 className="w-5 h-5 text-amber-200" />
                         {editingSpouse ? t('Update Form 2 Details', 'ഫോം 2 അപ്ഡേറ്റ് ചെയ്യുക') : t('Submit Spouse Form', 'ഭാര്യ / ഭർത്താവിന്റെ ഫോം സബ്മിറ്റ് ചെയ്യുക')}
                         <ArrowRight className="w-4 h-4" />
@@ -5138,12 +5140,12 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     <h3 className="text-sm sm:text-base font-black text-slate-900 uppercase tracking-tight truncate max-w-full">
                       {parentClaim?.userName || parentName}
                     </h3>
-                    <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black shrink-0 max-w-full">
+                    <Badge className="whitespace-normal h-auto text-left max-w-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black shrink-0 max-w-full">
                       {parentClaim?.relation === 'Mother' ? t('3. Mother (അമ്മ - സമർപ്പിച്ചു)', '3. അമ്മ (സമർപ്പിച്ചു)') : t('3. Father (അച്ഛൻ - സമർപ്പിച്ചു)', '3. അച്ഛൻ (സമർപ്പിച്ചു)')}
                     </Badge>
                   </div>
                   <p className="text-[11px] font-bold text-emerald-800 flex flex-wrap items-center gap-1 sm:gap-1.5 mt-0.5 min-w-0">
-                    <span className="shrink-0">{t('Token / Serial No:', 'ഔദ്യോഗിക ടോക്കൺ നമ്പർ:')}</span>
+                    <span className="shrink-0">{t('Token / Serial No:', 'HCRS ടോക്കൺ നമ്പർ:')}</span>
                     <span className="font-mono bg-emerald-600 text-white px-2 py-0.5 rounded-lg text-xs font-black shadow-2xs break-all max-w-full">
                       {parentClaim?.tokenNo || parentClaim?.serialNo || 'SUBMITTED'}
                     </span>
@@ -5193,7 +5195,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 <span className="font-mono font-bold text-slate-800 break-all">{parentClaim?.individualMobile || (parentClaim?.memberMobile && parentClaim?.memberMobile !== parentClaim?.userMobile ? parentClaim?.memberMobile : '') || parentClaim?.userMobile || parentMobile || '—'}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
-                <span className="text-[10px] text-slate-500 font-bold block">{t('Total Pending', 'ആകെ മിച്ച തുക')}</span>
+                <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
                 <span className="font-black text-emerald-700">₹{(parentClaim?.totalPending || parentTotalPending || 0).toLocaleString('en-IN')}</span>
               </div>
             </div>
@@ -5231,15 +5233,15 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="min-w-0">
                 <h3 className="text-xs sm:text-base font-black text-slate-900 uppercase tracking-tight flex items-center gap-1.5 sm:gap-2 break-words">
-                  {t('3. PARENT CLAIM FORM (MOTHER / FATHER)', '3. മാതാവ് / പിതാവ് ക്ലെയിം ഫോം')}
+                  {t('3. PARENT STATEMENT FORM (MOTHER / FATHER)', '3. മാതാവ് / പിതാവ് സ്റ്റേറ്റ്മെന്റ് ഫോം')}
                 </h3>
                 <p className="text-[9px] sm:text-xs font-bold text-amber-900 uppercase tracking-wider break-words">
-                  {t('Parent Settlement Claim Form', 'മാതാവ് അല്ലെങ്കിൽ പിതാവിന്റെ സെറ്റിൽമെന്റ് ഫോം')}
+                  {t('Parent Statement Form', 'മാതാവ് / പിതാവ് സ്റ്റേറ്റ്മെന്റ് ഫോം')}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black rounded-md sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1 shadow-2xs sm:shadow-xs">
+              <Badge className="whitespace-normal h-auto text-left max-w-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black rounded-md sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1 shadow-2xs sm:shadow-xs">
                 {t('Form 3 (Parent)', 'ഫോം 3 (മാതാവ്/പിതാവ്)')}
               </Badge>
               <Checkbox 
@@ -5281,20 +5283,20 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 if (!parentPostOffice && po) setParentPostOffice(po);
                 if (!parentPincode && pin) setParentPincode(pin);
               }}
-              className="p-4 bg-amber-50/50 hover:bg-amber-50/80 border-2 border-dashed border-amber-300 rounded-2xl flex items-center justify-between cursor-pointer transition-all"
+              className="p-4 bg-amber-50/50 hover:bg-amber-50/80 border-2 border-dashed border-amber-300 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 cursor-pointer transition-all"
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                 <span className="text-lg">👵</span>
                 <div>
                   <p className="text-xs font-black text-slate-800">
                     {t('Click here to fill Parent (Mother / Father) Form', 'മാതാവ് അല്ലെങ്കിൽ പിതാവിന്റെ വിവരങ്ങൾ പൂരിപ്പിക്കാൻ ഇവിടെ ക്ലിക്ക് ചെയ്യുക')}
                   </p>
                   <p className="text-[10px] text-slate-500 font-bold">
-                    {t('Adds an individual court serial registry number for parent (Address auto-filled from Main Applicant)', 'മാതാവ്/പിതാവിന് പ്രത്യേക ഔദ്യോഗിക കോർട്ട് നമ്പർ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
+                    {t('Adds an individual HCRS Registration Token for parent (Address auto-filled from Main Applicant)', 'മാതാവ്/പിതാവിന് പ്രത്യേക ഔദ്യോഗിക കോർട്ട് നമ്പർ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
                   </p>
                 </div>
               </div>
-              <Button size="sm" variant="outline" className="text-xs font-bold border-amber-400 text-amber-800 bg-white">
+              <Button size="sm" variant="outline" className="text-xs font-bold border-amber-400 text-amber-800 bg-white w-full sm:w-auto whitespace-normal h-auto py-2">
                 {t('+ Open Form', '+ ഫോം തുറക്കുക')}
               </Button>
             </div>
@@ -5602,7 +5604,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     </FormFieldBox>
 
                     <FormFieldBox
-                      label={tLabel('Pending Balance (Auto)', 'മിച്ച തുക (ഓട്ടോമാറ്റിക്)')}
+                      label={tLabel('Balance as stated by member (Auto)', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി (ഓട്ടോമാറ്റിക്)')}
                       icon="⚖️"
                       badge={t('Auto', 'ഓട്ടോ')}
                       badgeType="info"
@@ -5708,7 +5710,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
                 {/* Amount mini-badge */}
                 <div className="bg-slate-900 text-white rounded-xl sm:rounded-2xl p-3 sm:p-4 flex justify-between items-center text-xs font-bold shadow-md">
-                  <span className="text-slate-300 text-[10.5px] sm:text-xs font-black uppercase tracking-wide">{t('Parent Total Pending Amount:', 'മാതാവ് / പിതാവിന്റെ ആകെ മിച്ച തുക:')}</span>
+                  <span className="text-slate-300 text-[10.5px] sm:text-xs font-black uppercase tracking-wide">{t('Parent Balance as stated:', 'മാതാവ് / പിതാവിന്റെ അംഗം രേഖപ്പെടുത്തിയ ബാക്കി:')}</span>
                   <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">₹{parentTotalPending.toLocaleString('en-IN')}</span>
                 </div>
 
@@ -5725,7 +5727,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         {t('Parent Form Completed', 'മാതാവ് / പിതാവിന്റെ ഫോം പൂർത്തിയായി')}
                       </div>
                       <p className="text-[10.5px] sm:text-[11px] text-slate-600">
-                        {t('Click below to submit claim form with parent details.', 'മാതാവ് / പിതാവിന്റെ വിവരങ്ങളോടെ ക്ലെയിം ഫോം സമർപ്പിക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തുക.')}
+                        {t('Click below to submit statement form with parent details.', 'മാതാവ് / പിതാവിന്റെ വിവരങ്ങളോടെ സ്റ്റേറ്റ്മെന്റ് ഫോം സമർപ്പിക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തുക.')}
                       </p>
                     </div>
                     <Button
@@ -5739,7 +5741,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Clock className="w-4 h-4 animate-spin" /> {t('Saving Details...', 'വിവരങ്ങൾ സേവ് ചെയ്യുന്നു...')}
                       </span>
                     ) : (
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center justify-center gap-2 whitespace-normal text-center">
                         <CheckCircle2 className="w-5 h-5 text-amber-200" />
                         {editingParent ? t('Update Form 3 Details', 'ഫോം 3 അപ്ഡേറ്റ് ചെയ്യുക') : t('Submit Parent Form', 'മാതാവ് / പിതാവിന്റെ ഫോം സബ്മിറ്റ് ചെയ്യുക')}
                         <ArrowRight className="w-4 h-4" />
@@ -5768,12 +5770,12 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     <h3 className="text-sm sm:text-base font-black text-slate-900 uppercase tracking-tight truncate max-w-full">
                       {childClaim?.userName || childName}
                     </h3>
-                    <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black shrink-0 max-w-full">
+                    <Badge className="whitespace-normal h-auto text-left max-w-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black shrink-0 max-w-full">
                       {childClaim?.relation === 'Son' ? t('4. Son (മകൻ - സമർപ്പിച്ചു)', '4. മകൻ (സമർപ്പിച്ചു)') : t('4. Daughter (മകൾ - സമർപ്പിച്ചു)', '4. മകൾ (സമർപ്പിച്ചു)')}
                     </Badge>
                   </div>
                   <p className="text-[11px] font-bold text-emerald-800 flex flex-wrap items-center gap-1 sm:gap-1.5 mt-0.5 min-w-0">
-                    <span className="shrink-0">{t('Token / Serial No:', 'ഔദ്യോഗിക ടോക്കൺ നമ്പർ:')}</span>
+                    <span className="shrink-0">{t('Token / Serial No:', 'HCRS ടോക്കൺ നമ്പർ:')}</span>
                     <span className="font-mono bg-emerald-600 text-white px-2 py-0.5 rounded-lg text-xs font-black shadow-2xs break-all max-w-full">
                       {childClaim?.tokenNo || childClaim?.serialNo || 'SUBMITTED'}
                     </span>
@@ -5823,7 +5825,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 <span className="font-mono font-bold text-slate-800 break-all">{childClaim?.individualMobile || (childClaim?.memberMobile && childClaim?.memberMobile !== childClaim?.userMobile ? childClaim?.memberMobile : '') || childClaim?.userMobile || childMobile || '—'}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
-                <span className="text-[10px] text-slate-500 font-bold block">{t('Total Pending', 'ആകെ മിച്ച തുക')}</span>
+                <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
                 <span className="font-black text-emerald-700">₹{(childClaim?.totalPending || childTotalPending || 0).toLocaleString('en-IN')}</span>
               </div>
             </div>
@@ -5861,15 +5863,15 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="min-w-0">
                 <h3 className="text-xs sm:text-base font-black text-slate-900 uppercase tracking-tight flex items-center gap-1.5 sm:gap-2 break-words">
-                  {t('4. CHILD CLAIM FORM (SON / DAUGHTER)', '4. മകൻ / മകൾ ക്ലെയിം ഫോം')}
+                  {t('4. CHILD STATEMENT FORM (SON / DAUGHTER)', '4. മകൻ / മകൾ സ്റ്റേറ്റ്മെന്റ് ഫോം')}
                 </h3>
                 <p className="text-[9px] sm:text-xs font-bold text-amber-900 uppercase tracking-wider break-words">
-                  {t('Child Settlement Claim Form', 'മകൻ അല്ലെങ്കിൽ മകളുടെ സെറ്റിൽമെന്റ് ഫോം')}
+                  {t('Child Statement Form', 'മകൻ / മകൾ സ്റ്റേറ്റ്മെന്റ് ഫോം')}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black rounded-md sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1 shadow-2xs sm:shadow-xs">
+              <Badge className="whitespace-normal h-auto text-left max-w-full bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-black rounded-md sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1 shadow-2xs sm:shadow-xs">
                 {t('Form 4 (Child)', 'ഫോം 4 (മക്കൾ)')}
               </Badge>
               <Checkbox 
@@ -5911,20 +5913,20 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 if (!childPostOffice && po) setChildPostOffice(po);
                 if (!childPincode && pin) setChildPincode(pin);
               }}
-              className="p-4 bg-amber-50/50 hover:bg-amber-50/80 border-2 border-dashed border-amber-300 rounded-2xl flex items-center justify-between cursor-pointer transition-all"
+              className="p-4 bg-amber-50/50 hover:bg-amber-50/80 border-2 border-dashed border-amber-300 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 cursor-pointer transition-all"
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                 <span className="text-lg">👶</span>
                 <div>
                   <p className="text-xs font-black text-slate-800">
                     {t('Click here to fill Child (Son / Daughter) Form', 'മകൻ അല്ലെങ്കിൽ മകളുടെ വിവരങ്ങൾ പൂരിപ്പിക്കാൻ ഇവിടെ ക്ലിക്ക് ചെയ്യുക')}
                   </p>
                   <p className="text-[10px] text-slate-500 font-bold">
-                    {t('Adds an individual court serial registry number for child (Address auto-filled from Main Applicant)', 'മകൻ/മകൾക്ക് പ്രത്യേക ഔദ്യോഗിക കോർട്ട് നമ്പർ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
+                    {t('Adds an individual HCRS Registration Token for child (Address auto-filled from Main Applicant)', 'മകൻ/മകൾക്ക് പ്രത്യേക ഔദ്യോഗിക കോർട്ട് നമ്പർ ലഭിക്കുന്നു (മേൽവിലാസം ഓട്ടോമാറ്റിക്കായി ചേർക്കും)')}
                   </p>
                 </div>
               </div>
-              <Button size="sm" variant="outline" className="text-xs font-bold border-amber-400 text-amber-800 bg-white">
+              <Button size="sm" variant="outline" className="text-xs font-bold border-amber-400 text-amber-800 bg-white w-full sm:w-auto whitespace-normal h-auto py-2">
                 {t('+ Open Form', '+ ഫോം തുറക്കുക')}
               </Button>
             </div>
@@ -6232,7 +6234,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     </FormFieldBox>
 
                     <FormFieldBox
-                      label={tLabel('Pending Balance (Auto)', 'മിച്ച തുക (ഓട്ടോമാറ്റിക്)')}
+                      label={tLabel('Balance as stated by member (Auto)', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി (ഓട്ടോമാറ്റിക്)')}
                       icon="⚖️"
                       badge={t('Auto', 'ഓട്ടോ')}
                       badgeType="info"
@@ -6338,7 +6340,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
                 {/* Amount mini-badge */}
                 <div className="bg-slate-900 text-white rounded-xl sm:rounded-2xl p-3 sm:p-4 flex justify-between items-center text-xs font-bold shadow-md">
-                  <span className="text-slate-300 text-[10.5px] sm:text-xs font-black uppercase tracking-wide">{t('Child Total Pending Amount:', 'മകൻ / മകളുടെ ആകെ മിച്ച തുക:')}</span>
+                  <span className="text-slate-300 text-[10.5px] sm:text-xs font-black uppercase tracking-wide">{t('Child Balance as stated:', 'മകൻ / മകളുടെ അംഗം രേഖപ്പെടുത്തിയ ബാക്കി:')}</span>
                   <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">₹{childTotalPending.toLocaleString('en-IN')}</span>
                 </div>
 
@@ -6355,7 +6357,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         {t('Child Form Completed', 'മകൻ / മകളുടെ ഫോം പൂർത്തിയായി')}
                       </div>
                       <p className="text-[10.5px] sm:text-[11px] text-slate-600">
-                        {t('Click below to submit claim form with child details.', 'മകൻ / മകളുടെ വിവരങ്ങളോടെ ക്ലെയിം ഫോം സമർപ്പിക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തുക.')}
+                        {t('Click below to submit statement form with child details.', 'മകൻ / മകളുടെ വിവരങ്ങളോടെ സ്റ്റേറ്റ്മെന്റ് ഫോം സമർപ്പിക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തുക.')}
                       </p>
                     </div>
                     <Button
@@ -6369,7 +6371,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Clock className="w-4 h-4 animate-spin" /> {t('Saving Details...', 'വിവരങ്ങൾ സേവ് ചെയ്യുന്നു...')}
                       </span>
                     ) : (
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center justify-center gap-2 whitespace-normal text-center">
                         <CheckCircle2 className="w-5 h-5 text-amber-200" />
                         {editingChild ? t('Update Form 4 Details', 'ഫോം 4 അപ്ഡേറ്റ് ചെയ്യുക') : t('Submit Child Form', 'മകൻ / മകളുടെ ഫോം സബ്മിറ്റ് ചെയ്യുക')}
                         <ArrowRight className="w-4 h-4" />
@@ -6386,6 +6388,9 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         )}
 
       </div>
+
+      {/* spacer so the fixed bottom bar never hides the end of the form */}
+      <div className="h-28" aria-hidden="true" />
 
       {/* STICKY BOTTOM ACTIONS */}
       <div className="fixed bottom-0 left-0 right-0 p-3 sm:p-4 bg-white/95 backdrop-blur-2xl border-t border-slate-200 z-20 shadow-xl w-full max-w-full">

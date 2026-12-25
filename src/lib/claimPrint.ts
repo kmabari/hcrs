@@ -1132,7 +1132,7 @@ export const renderPersonFullAdminClaimPage = (
         <div class="meta-box" style="padding: 9px 12px;">
           <div class="grid-3" style="gap: 6px 14px;">
             <div>
-              <span class="meta-label">Claimant Name</span>
+              <span class="meta-label">Member Name</span>
               <span class="meta-val" style="font-size: 12px; color: #003366;">${memberName}</span>
             </div>
             <div>
@@ -1178,7 +1178,7 @@ export const renderPersonFullAdminClaimPage = (
               <th style="width: 37%;">Category / Head</th>
               <th style="text-align: right; width: 21%;">Consignment Advance Paid (₹)</th>
               <th style="text-align: right; width: 21%;">Amount Received (₹)</th>
-              <th style="text-align: right; width: 21%;">Pending Balance (₹)</th>
+              <th style="text-align: right; width: 21%;">Balance as stated (₹)</th>
             </tr>
           </thead>
           <tbody>
@@ -1407,7 +1407,7 @@ export const printCourtClaimReport = (claim: any, memberProfile?: any) => {
             var text = "HIGHRICH ONLINE SHOPPE Pvt. Ltd. - Consignment Advance Financial Statement\\n" +
                        "Name: ${name}\\n" +
                        "Consignment Advance Paid: ₹${(claim.totalPaid || 0).toLocaleString('en-IN')}\\n" +
-                       "Pending Balance: ₹${(claim.totalPending || 0).toLocaleString('en-IN')}\\n" +
+                       "Balance as stated: ₹${(claim.totalPending || 0).toLocaleString('en-IN')}\\n" +
                        "To: Company Management & Legal Counsels / Hon'ble Court";
             if (navigator.share) {
               navigator.share({
@@ -2188,7 +2188,7 @@ export const shareCourtComboPdf = async (primaryMember: any, memberClaims: any[]
                       `📄 *Statement Ref:* #${firstToken}\n` +
                       `👥 *Total Pages:* ${totalCount} Persons\n` +
                       `💰 *Consignment Advance Paid:* ₹${totalPaid.toLocaleString('en-IN')}\n` +
-                      `🔴 *Pending Balance:* ₹${totalPending.toLocaleString('en-IN')}\n\n` +
+                      `🔴 *Balance as stated:* ₹${totalPending.toLocaleString('en-IN')}\n\n` +
                       `To: Management & Advocates of Highrich Online Shoppe Pvt. Ltd. / Hon'ble Court`;
 
     // Attempt Native Web Share with the actual PDF file

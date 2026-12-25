@@ -110,15 +110,15 @@ export const getWAClaimMessage = (claim: {
   const penNum = typeof claim.totalPending === 'number' ? claim.totalPending : parseFloat(String(claim.totalPending || 0)) || (paidNum - recNum);
 
   return `പ്രിയ ${claim.userName},
-താങ്കളുടെ HCRS സഹായധന / സെറ്റിൽമെന്റ് ക്ലെയിം ഫോം വിജയകരമായി സബ്മിറ്റ് ചെയ്തിരിക്കുന്നു.
+താങ്കളുടെ HCRS സ്റ്റേറ്റ്മെന്റ് ഫോം വിജയകരമായി സബ്മിറ്റ് ചെയ്തിരിക്കുന്നു.
 
 ടോക്കൺ നമ്പർ: ${tokenDisplay}
 മെമ്പർ പേര്: ${claim.userName}
 മൊബൈൽ നമ്പർ: ${cleanMobile}
 ${claim.district ? `ജില്ല: ${claim.district}\n` : ''}--------------------------------
-ആകെ നിക്ഷേപിച്ചത് (Total Paid): ₹${paidNum.toLocaleString('en-IN')}
+ആകെ നൽകിയ തുക (Consignment Advance): ₹${paidNum.toLocaleString('en-IN')}
 തിരികെ ലഭിച്ചത് (Total Received): ₹${recNum.toLocaleString('en-IN')}
-ബാക്കി ലഭിക്കാനുള്ള തുക (Total Pending): ₹${penNum.toLocaleString('en-IN')}
+അംഗം രേഖപ്പെടുത്തിയ ബാക്കി (Balance as stated): ₹${penNum.toLocaleString('en-IN')}
 --------------------------------
 ${claim.categories && claim.categories.length > 0 ? `ക്ലെയിം ചെയ്ത ഇനങ്ങൾ: ${claim.categories.join(', ')}\n\n` : ''}താങ്കളുടെ അപേക്ഷ നിയമപരമായി പരിശോധിച്ച് തുടർനടപടികൾ സ്വീകരിക്കുന്നതാണ്. കൂടുതൽ വിവരങ്ങൾക്ക് HCRS ജില്ലാ കമ്മിറ്റിയുമായി ബന്ധപ്പെടുക.
 

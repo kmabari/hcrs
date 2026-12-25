@@ -4623,7 +4623,7 @@ export default function App() {
                             className="h-11 px-6 rounded-xl font-black bg-[#003366] hover:bg-[#002244] text-white text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
                           >
                             <FileText className="w-4 h-4" />
-                            Settlement Form
+                            Member Statement Form
                           </Button>
                         </div>
                       )}
@@ -5180,7 +5180,7 @@ export default function App() {
                         <div className="space-y-2 pt-1">
                           <div className="flex items-center justify-between">
                             <p className="text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300">
-                              വ്യക്തിഗത ക്ലെയിം വിവരങ്ങൾ ({userSubmittedClaims.length}/4 Claimants)
+                              വ്യക്തിഗത ക്ലെയിം വിവരങ്ങൾ ({userSubmittedClaims.length}/4 Statement Forms)
                             </p>
                             <span className="text-[9px] text-slate-300 font-bold">
                               Serial Token & Breakdown

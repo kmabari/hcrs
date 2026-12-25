@@ -51,7 +51,7 @@ export default function ClaimVerificationPanel({ officerName = '', lazy = false 
   const net = (Number(f.advance) || 0) - (Number(f.received) || 0);
 
   const save = async () => {
-    if (f.advance === '' || f.received === '') return toast.error('Verified Advance, Verified Return എന്നിവ നൽകുക.');
+    if (f.advance === '' || f.received === '') return toast.error('Verified Consignment Advance, Verified Amount Received എന്നിവ നൽകുക.');
     setSaving(true);
     try {
       const res = await authenticatedFetch('/api/claim-verification/save', {
@@ -124,9 +124,9 @@ export default function ClaimVerificationPanel({ officerName = '', lazy = false 
             </div>
             {openId === r.id && (
               <div className="grid gap-2 sm:grid-cols-2 mt-3">
-                <label className="text-xs font-bold">Verified Advance Amount ₹<input className={inp} inputMode="decimal" value={f.advance} onChange={e => setF({ ...f, advance: e.target.value })} /></label>
+                <label className="text-xs font-bold">Verified Consignment Advance ₹<input className={inp} inputMode="decimal" value={f.advance} onChange={e => setF({ ...f, advance: e.target.value })} /></label>
                 <label className="text-xs font-bold">Verified Cumulative Return Received ₹<input className={inp} inputMode="decimal" value={f.received} onChange={e => setF({ ...f, received: e.target.value })} /></label>
-                <p className="text-sm font-black sm:col-span-2">Final Net Balance Payable: ₹{net.toLocaleString('en-IN')}</p>
+                <p className="text-sm font-black sm:col-span-2">Balance as per Company Records: ₹{net.toLocaleString('en-IN')}</p>
                 <label className="text-xs font-bold">Bank Ledger Folio / UTR Ref<input className={inp} value={f.bankRef} onChange={e => setF({ ...f, bankRef: e.target.value })} /></label>
                 <label className="text-xs font-bold">Verification Officer<input className={inp} value={f.officer} onChange={e => setF({ ...f, officer: e.target.value })} /></label>
                 <label className="text-xs font-bold">Audit Date<input type="date" className={inp} value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>

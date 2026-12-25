@@ -885,7 +885,7 @@ export default function LandingPage({
 
                           <div className="space-y-2">
                             <h4 className="text-base sm:text-lg font-black text-[#1a2b5c] tracking-tight uppercase font-heading leading-snug">
-                              {t('card_registry_title', 'Settlement Form')}
+                              {t('card_registry_title', 'Member Statement Form')}
                             </h4>
                             <p className="text-slate-600 text-xs sm:text-sm font-normal leading-relaxed">
                               {t('card_registry_desc', 'This portal is designed to collect and verify financial information from members for planning, coordination, and support purposes.')}
@@ -901,7 +901,7 @@ export default function LandingPage({
                           }}
                           className="w-full mt-6 h-11 sm:h-12 rounded-xl text-xs font-black bg-gradient-to-r from-[#c9a227] via-[#d4ad2b] to-[#c9a227] hover:brightness-105 text-[#0c1836] transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-md hover:shadow-lg cursor-pointer border border-[#f5d77f]/40"
                         >
-                          <span>{t('card_registry_btn', 'Settlement Form')}</span>
+                          <span>{t('card_registry_btn', 'Member Statement Form')}</span>
                           <ChevronRight className="w-4 h-4" />
                         </Button>
                       </div>
