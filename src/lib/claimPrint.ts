@@ -1164,7 +1164,7 @@ export const renderPersonFullAdminClaimPage = (
               `
             )}
             <tr class="total-row">
-              <td style="font-size: 12px;">NET PENDING BALANCE</td>
+              <td style="font-size: 12px;">BALANCE AS STATED BY MEMBER</td>
               <td style="text-align: right; font-family: monospace; font-size: 12px;">₹${adminPaid.toLocaleString('en-IN')}</td>
               <td style="text-align: right; font-family: monospace; color: #16a34a; font-size: 12px;">₹${adminReceived.toLocaleString('en-IN')}</td>
               <td style="text-align: right; font-family: monospace; color: #7e22ce; font-size: 13.5px; font-weight: 900;">₹${adminPending.toLocaleString('en-IN')}</td>

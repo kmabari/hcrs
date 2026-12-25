@@ -4338,22 +4338,22 @@ export default function App() {
                             >
                               <FileText className="w-5 h-5 shrink-0 text-white" />
                               <span className="text-xs sm:text-sm md:text-base font-black tracking-wider uppercase text-white text-center leading-snug">
-                                FINANCIAL VERIFICATION FORM
+                                STATEMENT & VERIFICATION FORM
                               </span>
                             </Button>
 
                             {orgSettings.verificationVideoUrl && (
                               <div className="space-y-3">
                                 <p className="text-xs sm:text-sm font-black leading-relaxed text-amber-100">
-                                  ആദ്യം ഈ വീഡിയോ കാണുക; ശേഷം മുകളിലെ Verification Form പൂരിപ്പിക്കുക.
+                                  ആദ്യം ഈ വീഡിയോ കാണുക; ശേഷം മുകളിലെ സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം പൂരിപ്പിക്കുക.
                                   <span className="block text-[11px] sm:text-xs font-semibold text-slate-300 mt-1">
-                                    Watch this video first, then complete the Verification Form above.
+                                    Watch this video first, then complete the Statement & Verification Form above.
                                   </span>
                                 </p>
                                 <YouTubeVideoCard
                                   url={orgSettings.verificationVideoUrl}
-                                  title={orgSettings.verificationVideoTitle || 'Verification Form എങ്ങനെ പൂരിപ്പിക്കാം?'}
-                                  description="Verification Form പൂരിപ്പിക്കുന്ന വിധം മനസ്സിലാക്കാൻ വീഡിയോ കാണുക."
+                                  title={orgSettings.verificationVideoTitle || 'സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം എങ്ങനെ പൂരിപ്പിക്കാം?'}
+                                  description="സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം പൂരിപ്പിക്കുന്ന വിധം മനസ്സിലാക്കാൻ വീഡിയോ കാണുക."
                                   buttonLabel="വീഡിയോ കാണുക / Watch Video"
                                   compact
                                   className="border-white/15 bg-white/95"
@@ -4376,7 +4376,7 @@ export default function App() {
                             {count > 0 && (
                               <div className="pt-3.5 sm:pt-4 border-t border-white/15 flex items-center justify-between text-xs sm:text-sm font-bold text-slate-200">
                                 <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-slate-300">
-                                  PENDING BALANCE:
+                                  BALANCE (AS STATED):
                                 </span>
                                 <span className="font-mono font-black text-amber-300 text-base sm:text-lg tracking-tight">
                                   ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPending) || 0), 0).toLocaleString('en-IN')}
@@ -4609,7 +4609,7 @@ export default function App() {
                           {/* Bottom Information Footer */}
                           <div className="pt-1">
                             <p className="text-[10px] text-slate-600 dark:text-slate-400 font-bold">
-                              ✓ ഈ ഫോം തന്നെയാണ് അഡ്മിൻ പാനലിലും കോടതി സമർപ്പണത്തിനും ഔദ്യോഗികമായി ഉപയോഗിക്കുന്നത്.
+                              ✓ ഈ ഫോം തന്നെയാണ് HCRS രേഖകളിലും കമ്പനി പരിശോധനയ്ക്കും ഉപയോഗിക്കുന്നത്.
                             </p>
                           </div>
                         </div>
@@ -4747,7 +4747,7 @@ export default function App() {
                                 </div>
                                 {isSubmitted && pending > 0 && (
                                   <div className="mt-2 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between text-[11px]">
-                                    <span className="text-slate-500 dark:text-slate-400 font-bold">മിച്ച ക്ലെയിം:</span>
+                                    <span className="text-slate-500 dark:text-slate-400 font-bold">ബാക്കി തുക:</span>
                                     <span className="font-mono font-black text-[#003366] dark:text-blue-400">₹{pending.toLocaleString('en-IN')}</span>
                                   </div>
                                 )}
@@ -4842,7 +4842,7 @@ export default function App() {
                                 </div>
                                 {isSubmitted && pending > 0 && (
                                   <div className="mt-2 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between text-[11px]">
-                                    <span className="text-slate-500 dark:text-slate-400 font-bold">മിച്ച ക്ലെയിം:</span>
+                                    <span className="text-slate-500 dark:text-slate-400 font-bold">ബാക്കി തുക:</span>
                                     <span className="font-mono font-black text-[#003366] dark:text-blue-400">₹{pending.toLocaleString('en-IN')}</span>
                                   </div>
                                 )}
@@ -4937,7 +4937,7 @@ export default function App() {
                                 </div>
                                 {isSubmitted && pending > 0 && (
                                   <div className="mt-2 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between text-[11px]">
-                                    <span className="text-slate-500 dark:text-slate-400 font-bold">മിച്ച ക്ലെയിം:</span>
+                                    <span className="text-slate-500 dark:text-slate-400 font-bold">ബാക്കി തുക:</span>
                                     <span className="font-mono font-black text-[#003366] dark:text-blue-400">₹{pending.toLocaleString('en-IN')}</span>
                                   </div>
                                 )}
@@ -5032,7 +5032,7 @@ export default function App() {
                                 </div>
                                 {isSubmitted && pending > 0 && (
                                   <div className="mt-2 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between text-[11px]">
-                                    <span className="text-slate-500 dark:text-slate-400 font-bold">മിച്ച ക്ലെയിം:</span>
+                                    <span className="text-slate-500 dark:text-slate-400 font-bold">ബാക്കി തുക:</span>
                                     <span className="font-mono font-black text-[#003366] dark:text-blue-400">₹{pending.toLocaleString('en-IN')}</span>
                                   </div>
                                 )}
@@ -5146,7 +5146,7 @@ export default function App() {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
                         <div className="bg-white/10 backdrop-blur-xs rounded-xl sm:rounded-2xl p-3 sm:p-4 border border-white/10 flex flex-col justify-between min-w-0 sm:gap-2">
                           <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-normal sm:tracking-wide text-amber-300 leading-snug break-words">
-                            ആകെ മിച്ച ക്ലെയിം തുക <span className="text-[9px] sm:text-[10px] font-bold text-amber-200/80 block sm:inline sm:ml-1">(Pending Claim)</span>
+                            ആകെ ബാക്കി തുക <span className="text-[9px] sm:text-[10px] font-bold text-amber-200/80 block sm:inline sm:ml-1">(Balance as stated)</span>
                           </p>
                           <p className="text-xl sm:text-xl md:text-2xl lg:text-3xl font-black text-amber-300 tracking-tight font-mono my-0.5 sm:my-0 break-words">
                             ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPending) || 0), 0).toLocaleString('en-IN')}
@@ -5161,7 +5161,7 @@ export default function App() {
                           <p className="text-lg sm:text-lg md:text-xl lg:text-2xl font-black text-white tracking-tight font-mono my-0.5 sm:my-0 break-words">
                             ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPaid) || 0), 0).toLocaleString('en-IN')}
                           </p>
-                          <span className="text-[9px] text-slate-400 font-bold block leading-tight">All Verified Deposits / Advance</span>
+                          <span className="text-[9px] text-slate-400 font-bold block leading-tight">As stated by member (not yet verified)</span>
                         </div>
 
                         <div className="bg-white/5 rounded-xl sm:rounded-2xl p-3 sm:p-4 border border-white/5 flex flex-col justify-between min-w-0 sm:gap-2">
@@ -5171,7 +5171,7 @@ export default function App() {
                           <p className="text-lg sm:text-lg md:text-xl lg:text-2xl font-black text-emerald-300 tracking-tight font-mono my-0.5 sm:my-0 break-words">
                             ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalReceived) || 0), 0).toLocaleString('en-IN')}
                           </p>
-                          <span className="text-[9px] text-slate-400 font-bold block leading-tight">Total Refunds / Payouts Claimed</span>
+                          <span className="text-[9px] text-slate-400 font-bold block leading-tight">Amount received, as stated by member</span>
                         </div>
                       </div>
 
@@ -5180,7 +5180,7 @@ export default function App() {
                         <div className="space-y-2 pt-1">
                           <div className="flex items-center justify-between">
                             <p className="text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300">
-                              വ്യക്തിഗത ക്ലെയിം വിവരങ്ങൾ ({userSubmittedClaims.length}/4 Forms)
+                              വ്യക്തിഗത സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ ({userSubmittedClaims.length}/4 Forms)
                             </p>
                             <span className="text-[9px] text-slate-300 font-bold">
                               Serial Token & Breakdown
@@ -5248,7 +5248,7 @@ export default function App() {
                                       </span>
                                     </div>
                                     <div className="text-right sm:shrink-0">
-                                      <span className="text-[8px] sm:text-[9px] text-amber-300 font-black block uppercase sm:whitespace-nowrap">മിച്ച ക്ലെയിം</span>
+                                      <span className="text-[8px] sm:text-[9px] text-amber-300 font-black block uppercase sm:whitespace-nowrap">ബാക്കി തുക</span>
                                       <span className="text-xs sm:text-base font-mono font-black text-amber-300 block sm:whitespace-nowrap">
                                         ₹{pend.toLocaleString('en-IN')}
                                       </span>
@@ -5277,7 +5277,7 @@ export default function App() {
                       {/* Financial Note Footer */}
                       <div className="pt-2 border-t border-white/10">
                         <p className="text-[10px] text-slate-300 font-bold">
-                          ✓ അഡ്മിൻ പാനലിലും കോടതി സ്റ്റേറ്റ്‌മെന്റിലും ഉൾപ്പെടുത്തിയ തുക വിവരങ്ങൾ
+                          ✓ നിങ്ങൾ രേഖപ്പെടുത്തിയ തുക. കമ്പനി പരിശോധനയ്ക്ക് ശേഷം ശരിയായ തുക ഇവിടെ കാണിക്കും.
                         </p>
                       </div>
                     </div>
