@@ -854,7 +854,7 @@ export default function LandingPage({
 
                         <Button 
                           onClick={() => setStage('guidelines')}
-                          className="w-full mt-6 h-11 sm:h-12 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-md hover:shadow-lg cursor-pointer"
+                          className="w-full mt-6 min-h-11 sm:min-h-12 h-auto py-3 whitespace-normal text-center leading-tight rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white transition-all flex items-center justify-center gap-2 uppercase tracking-wide shadow-md hover:shadow-lg cursor-pointer"
                         >
                           <span>{t('card_new_membership_btn', 'Register Now')}</span>
                           <ChevronRight className="w-4 h-4" />
@@ -886,7 +886,7 @@ export default function LandingPage({
 
                         <Button 
                           onClick={onRenew}
-                          className="w-full mt-6 h-11 sm:h-12 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-md hover:shadow-lg cursor-pointer"
+                          className="w-full mt-6 min-h-11 sm:min-h-12 h-auto py-3 whitespace-normal text-center leading-tight rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white transition-all flex items-center justify-center gap-2 uppercase tracking-wide shadow-md hover:shadow-lg cursor-pointer"
                         >
                           <span>{t('card_renew_membership_btn', 'Renew Card Now')}</span>
                           <ChevronRight className="w-4 h-4" />
@@ -921,9 +921,9 @@ export default function LandingPage({
                             setClaimResult(null);
                             setStage('claim_check');
                           }}
-                          className="w-full mt-6 h-11 sm:h-12 rounded-xl text-xs font-black bg-gradient-to-r from-[#c9a227] via-[#d4ad2b] to-[#c9a227] hover:brightness-105 text-[#0c1836] transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-md hover:shadow-lg cursor-pointer border border-[#f5d77f]/40"
+                          className="w-full mt-6 min-h-11 sm:min-h-12 h-auto py-3 whitespace-normal text-center leading-tight rounded-xl text-xs font-black bg-gradient-to-r from-[#c9a227] via-[#d4ad2b] to-[#c9a227] hover:brightness-105 text-[#0c1836] transition-all flex items-center justify-center gap-2 uppercase tracking-wide shadow-md hover:shadow-lg cursor-pointer border border-[#f5d77f]/40"
                         >
-                          <span>{t('card_registry_btn', 'Fill Statement & Verification Form')}</span>
+                          <span>{t('card_registry_btn', 'Fill the Form')}</span>
                           <ChevronRight className="w-4 h-4" />
                         </Button>
                       </div>

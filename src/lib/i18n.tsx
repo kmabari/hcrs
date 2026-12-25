@@ -558,7 +558,7 @@ export const staticTranslations: TranslationDictionary = {
   },
   "card_registry_btn": {
     ml: "ഫോം പൂരിപ്പിക്കുക",
-    en: "Fill Statement & Verification Form",
+    en: "Fill the Form",
     hi: "फ़ॉर्म भरें"
   },
   "btn_next_update": {
