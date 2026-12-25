@@ -808,15 +808,35 @@ export default function LandingPage({
                     </div>
 
                     {/* 3 Core Services Inside One Unified Card */}
+                    {/* v5: quick colour chooser so members instantly see New (green) vs Renewal (blue) vs Form (gold) */}
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-5">
+                      <button type="button" onClick={() => setStage('guidelines')} className="flex flex-col items-center justify-center gap-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-3 shadow-md cursor-pointer">
+                        <UserPlus className="w-5 h-5" />
+                        <span className="text-[11px] sm:text-xs font-black leading-tight text-center">പുതിയ അംഗത്വം</span>
+                        <span className="text-[10px] font-bold opacity-90">New • ₹200</span>
+                      </button>
+                      <button type="button" onClick={onRenew} className="flex flex-col items-center justify-center gap-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-2 py-3 shadow-md cursor-pointer">
+                        <RefreshCw className="w-5 h-5" />
+                        <span className="text-[11px] sm:text-xs font-black leading-tight text-center">കാർഡ് പുതുക്കൽ</span>
+                        <span className="text-[10px] font-bold opacity-90">Renewal • ₹100</span>
+                      </button>
+                      <button type="button" onClick={() => { setClaimMobile(''); setClaimResult(null); setStage('claim_check'); }} className="flex flex-col items-center justify-center gap-1 rounded-xl bg-[#c9a227] hover:brightness-105 text-[#0c1836] px-2 py-3 shadow-md cursor-pointer">
+                        <FileSpreadsheet className="w-5 h-5" />
+                        <span className="text-[11px] sm:text-xs font-black leading-tight text-center">സ്റ്റേറ്റ്മെന്റ് ഫോം</span>
+                        <span className="text-[10px] font-bold opacity-90">Statement</span>
+                      </button>
+                    </div>
+
+                    
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                       {/* Service 1: New Membership */}
-                      <div className="group relative flex flex-col justify-between p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-white/90 to-slate-50/80 border border-slate-200/70 hover:border-[#c9a227]/50 shadow-sm hover:shadow-md transition-all duration-300 backdrop-blur-md">
+                      <div className="group relative flex flex-col justify-between p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-white/90 to-slate-50/80 border-2 border-emerald-500 border-t-[6px] shadow-sm hover:shadow-md transition-all duration-300 backdrop-blur-md">
                         <div className="space-y-4">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="bg-[#c9a227]/15 w-12 h-12 rounded-xl flex items-center justify-center text-[#c9a227] group-hover:scale-105 transition-transform shadow-xs border border-[#c9a227]/30">
+                            <div className="bg-emerald-100 w-12 h-12 rounded-xl flex items-center justify-center text-emerald-700 group-hover:scale-105 transition-transform shadow-xs border border-emerald-300">
                               <UserPlus className="w-6 h-6 stroke-[2.2]" />
                             </div>
-                            <span className="inline-flex bg-[#c9a227]/15 text-[#917112] border border-[#c9a227]/30 font-black text-[10px] sm:text-[11px] tracking-wider uppercase px-3 py-1 rounded-full shadow-2xs">
+                            <span className="inline-flex bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-[10px] sm:text-[11px] tracking-wider uppercase px-3 py-1 rounded-full shadow-2xs">
                               {t('card_new_membership_badge', 'New Membership • ₹200')}
                             </span>
                           </div>
@@ -828,12 +848,13 @@ export default function LandingPage({
                             <p className="text-slate-600 text-xs sm:text-sm font-normal leading-relaxed">
                               {t('card_new_membership_desc', 'Register as an official active member to gain community credentials and benefits.')}
                             </p>
+                            <p className="text-emerald-700 text-xs font-black">ആദ്യമായി അംഗമാകുന്നവർക്ക് മാത്രം • First-time members only</p>
                           </div>
                         </div>
 
                         <Button 
                           onClick={() => setStage('guidelines')}
-                          className="w-full mt-6 h-11 sm:h-12 rounded-xl text-xs font-black bg-[#1a2b5c] hover:bg-[#233875] text-white transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-md hover:shadow-lg cursor-pointer"
+                          className="w-full mt-6 h-11 sm:h-12 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-md hover:shadow-lg cursor-pointer"
                         >
                           <span>{t('card_new_membership_btn', 'Register Now')}</span>
                           <ChevronRight className="w-4 h-4" />
@@ -841,13 +862,13 @@ export default function LandingPage({
                       </div>
 
                       {/* Service 2: Card Renewal */}
-                      <div className="group relative flex flex-col justify-between p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-white/90 to-slate-50/80 border border-slate-200/70 hover:border-[#1a2b5c]/40 shadow-sm hover:shadow-md transition-all duration-300 backdrop-blur-md">
+                      <div className="group relative flex flex-col justify-between p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-white/90 to-slate-50/80 border-2 border-blue-500 border-t-[6px] shadow-sm hover:shadow-md transition-all duration-300 backdrop-blur-md">
                         <div className="space-y-4">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="bg-[#1a2b5c]/10 w-12 h-12 rounded-xl flex items-center justify-center text-[#1a2b5c] group-hover:scale-105 transition-transform shadow-xs border border-[#1a2b5c]/20">
+                            <div className="bg-blue-100 w-12 h-12 rounded-xl flex items-center justify-center text-blue-700 group-hover:scale-105 transition-transform shadow-xs border border-blue-300">
                               <RefreshCw className="w-6 h-6 stroke-[2.2]" />
                             </div>
-                            <span className="inline-flex bg-[#1a2b5c]/10 text-[#1a2b5c] border border-[#1a2b5c]/20 font-black text-[10px] sm:text-[11px] tracking-wider uppercase px-3 py-1 rounded-full shadow-2xs">
+                            <span className="inline-flex bg-blue-100 text-blue-800 border border-blue-300 font-black text-[10px] sm:text-[11px] tracking-wider uppercase px-3 py-1 rounded-full shadow-2xs">
                               {t('card_renew_membership_badge', 'Membership Renewal • ₹100')}
                             </span>
                           </div>
@@ -859,12 +880,13 @@ export default function LandingPage({
                             <p className="text-slate-600 text-xs sm:text-sm font-normal leading-relaxed">
                               {t('card_renew_membership_desc', 'Renew your existing membership card easily with quick online processing.')}
                             </p>
+                            <p className="text-blue-700 text-xs font-black">ഇപ്പോൾ HCRS കാർഡ് ഉള്ളവർക്ക് • Existing card holders</p>
                           </div>
                         </div>
 
                         <Button 
                           onClick={onRenew}
-                          className="w-full mt-6 h-11 sm:h-12 rounded-xl text-xs font-black bg-[#1a2b5c] hover:bg-[#233875] text-white transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-md hover:shadow-lg cursor-pointer"
+                          className="w-full mt-6 h-11 sm:h-12 rounded-xl text-xs font-black bg-blue-600 hover:bg-blue-700 text-white transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-md hover:shadow-lg cursor-pointer"
                         >
                           <span>{t('card_renew_membership_btn', 'Renew Card Now')}</span>
                           <ChevronRight className="w-4 h-4" />
@@ -872,7 +894,7 @@ export default function LandingPage({
                       </div>
 
                       {/* Service 3: Finance / Settlement Form */}
-                      <div className="group relative flex flex-col justify-between p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-white/90 to-slate-50/80 border border-slate-200/70 hover:border-[#c9a227]/50 shadow-sm hover:shadow-md transition-all duration-300 backdrop-blur-md">
+                      <div className="group relative flex flex-col justify-between p-5 sm:p-6 rounded-2xl bg-gradient-to-b from-white/90 to-slate-50/80 border-2 border-[#c9a227] border-t-[6px] shadow-sm hover:shadow-md transition-all duration-300 backdrop-blur-md">
                         <div className="space-y-4">
                           <div className="flex items-center justify-between gap-2">
                             <div className="bg-[#c9a227]/15 w-12 h-12 rounded-xl flex items-center justify-center text-[#c9a227] group-hover:scale-105 transition-transform shadow-xs border border-[#c9a227]/30">
