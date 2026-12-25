@@ -660,6 +660,11 @@ const CompanyPaymentSection = ({
 const pickBestClaim = (list: any[]) => list.length <= 1 ? list[0] : [...list].sort((a, b) =>
   (b?.companyVerification ? 1 : 0) - (a?.companyVerification ? 1 : 0) || (Number(b?.totalPaid) || 0) - (Number(a?.totalPaid) || 0))[0];
 
+/** PAN: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F). */
+const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+const normPan = (v: any) => String(v ?? '').replace(/\s/g, '').toUpperCase();
+const isValidPan = (v: any) => PAN_RE.test(normPan(v));
+
 /** Read-only company verification result, shown next to the member's own claimed figures (members cannot edit it). */
 function CompanyVerifiedBlock({ claim }: { claim: any }) {
   const cv = claim?.companyVerification;
@@ -2234,8 +2239,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         errs['customerMobile'] = '10 അക്ക രജിസ്റ്റേർഡ് മൊബൈൽ നമ്പർ നൽകുക (10-digit Mobile is required)';
         missing.push({ id: 'field-customerMobile', key: 'customerMobile', label: '1. രജിസ്റ്റേർഡ് മൊബൈൽ നമ്പർ (Mobile Number)' });
       }
-      if (!sPan || sPan.length < 10) {
-        errs['customerPan'] = '10 അക്ക പാൻ കാർഡ് നമ്പർ രേഖപ്പെടുത്തുക (PAN is required)';
+      if (!isValidPan(sPan)) {
+        errs['customerPan'] = 'ശരിയായ പാൻ കാർഡ് നമ്പർ നൽകുക (ഫോർമാറ്റ്: ABCDE1234F) (Valid PAN required)';
         missing.push({ id: 'field-customerPan', key: 'customerPan', label: '1. പാൻ കാർഡ് നമ്പർ (PAN Number)' });
       }
       if (!sAddress) {
@@ -2286,8 +2291,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         errs['spouseMobile'] = 'ഭാര്യ / ഭർത്താവിന്റെ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക';
         missing.push({ id: 'field-spouseMobile', key: 'spouseMobile', label: '2. ഭാര്യ / ഭർത്താവിന്റെ മൊബൈൽ നമ്പർ (Spouse Mobile)' });
       }
-      if (!spousePan.trim() || spousePan.trim().length < 10) {
-        errs['spousePan'] = 'ഭാര്യ / ഭർത്താവിന്റെ 10 അക്ക പാൻ കാർഡ് നമ്പർ നൽകുക';
+      if (!isValidPan(spousePan)) {
+        errs['spousePan'] = 'ഭാര്യ / ഭർത്താവിന്റെ ശരിയായ പാൻ കാർഡ് നമ്പർ നൽകുക (ഫോർമാറ്റ്: ABCDE1234F)';
         missing.push({ id: 'field-spousePan', key: 'spousePan', label: '2. ഭാര്യ / ഭർത്താവിന്റെ പാൻ കാർഡ് നമ്പർ (Spouse PAN)' });
       }
       if (!spouseConsentLegal) {
@@ -2310,8 +2315,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         errs['parentMobile'] = 'മാതാവ് / പിതാവിന്റെ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക';
         missing.push({ id: 'field-parentMobile', key: 'parentMobile', label: '3. മാതാവ് / പിതാവിന്റെ മൊബൈൽ നമ്പർ (Parent Mobile)' });
       }
-      if (!parentPan.trim() || parentPan.trim().length < 10) {
-        errs['parentPan'] = 'മാതാവ് / പിതാവിന്റെ 10 അക്ക പാൻ കാർഡ് നമ്പർ നൽകുക';
+      if (!isValidPan(parentPan)) {
+        errs['parentPan'] = 'മാതാവ് / പിതാവിന്റെ ശരിയായ പാൻ കാർഡ് നമ്പർ നൽകുക (ഫോർമാറ്റ്: ABCDE1234F)';
         missing.push({ id: 'field-parentPan', key: 'parentPan', label: '3. മാതാവ് / പിതാവിന്റെ പാൻ കാർഡ് നമ്പർ (Parent PAN)' });
       }
       if (!parentConsentLegal) {
@@ -2334,8 +2339,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         errs['childMobile'] = 'മകൻ / മകളുടെ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക';
         missing.push({ id: 'field-childMobile', key: 'childMobile', label: '4. മകൻ / മകളുടെ മൊബൈൽ നമ്പർ (Child Mobile)' });
       }
-      if (!childPan.trim() || childPan.trim().length < 10) {
-        errs['childPan'] = 'മകൻ / മകളുടെ 10 അക്ക പാൻ കാർഡ് നമ്പർ നൽകുക';
+      if (!isValidPan(childPan)) {
+        errs['childPan'] = 'മകൻ / മകളുടെ ശരിയായ പാൻ കാർഡ് നമ്പർ നൽകുക (ഫോർമാറ്റ്: ABCDE1234F)';
         missing.push({ id: 'field-childPan', key: 'childPan', label: '4. മകൻ / മകളുടെ പാൻ കാർഡ് നമ്പർ (Child PAN)' });
       }
       if (!childConsentLegal) {
@@ -2369,7 +2374,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
       const effectiveMainConstituency = customerConstituency || user.assemblyConstituency || user.constituency || (user as any)?.assembly || (user as any)?.mandalam || '';
       const effectiveMainPostOffice = customerPostOffice || user.postOffice || (user as any)?.po || '';
       const effectiveMainPincode = customerPincode || user.pincode || (user as any)?.pin || (user as any)?.postalCode || '';
-      const effectiveMainPan = customerPan || (user as any)?.panNumber || (user as any)?.pan || '';
+      const effectiveMainPan = normPan(customerPan || (user as any)?.panNumber || (user as any)?.pan || '');
 
       // Auto-derived declaration place: Post Office -> fallback to District -> fallback to empty or safe fallback
       const effectiveSelfPlace = (customerPlace || effectiveMainPostOffice || effectiveMainDistrict || (user as any)?.place || (user as any)?.location || '').trim();
@@ -2572,7 +2577,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           applicantMobile: customerMobile || user.mobile || '',
           memberMobile: customerMobile || user.mobile || '',
           individualMobile: customerMobile || user.mobile || '',
-          panNumber: customerPan || user.panNumber || user.pan || '',
+          panNumber: normPan(customerPan || user.panNumber || user.pan || ''),
           settlementAccountNumber: settlementAccountNumber || user.settlementAccountNumber || user.accountNumber || '',
           settlementBankName: settlementBankName || user.settlementBankName || user.bankName || '',
           settlementBranch: settlementBranch || user.settlementBranch || user.branch || '',
@@ -2626,7 +2631,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         const effectiveSpouseConsti = spouseConstituency || effectiveMainConstituency;
         const effectiveSpousePO = spousePostOffice || effectiveMainPostOffice;
         const effectiveSpousePin = spousePincode || effectiveMainPincode;
-        const effectiveSpousePan = spousePan || effectiveMainPan;
+        const effectiveSpousePan = normPan(spousePan) || effectiveMainPan;
 
         const newSpouseClaim = {
           ...commonData,
@@ -2714,7 +2719,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         const effectiveParentConsti = parentConstituency || effectiveMainConstituency;
         const effectiveParentPO = parentPostOffice || effectiveMainPostOffice;
         const effectiveParentPin = parentPincode || effectiveMainPincode;
-        const effectiveParentPan = parentPan || effectiveMainPan;
+        const effectiveParentPan = normPan(parentPan) || effectiveMainPan;
 
         const newParentClaim = {
           ...commonData,
@@ -2802,7 +2807,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
         const effectiveChildConsti = childConstituency || effectiveMainConstituency;
         const effectiveChildPO = childPostOffice || effectiveMainPostOffice;
         const effectiveChildPin = childPincode || effectiveMainPincode;
-        const effectiveChildPan = childPan || effectiveMainPan;
+        const effectiveChildPan = normPan(childPan) || effectiveMainPan;
 
         const newChildClaim = {
           ...commonData,
