@@ -2150,110 +2150,6 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
  * Direct .PDF File Download
  */
 
-/**
- * Hand a finished PDF to the member in a way that works on phones, including the small
- * in-app browser windows (WhatsApp / Claude / Firefox custom tabs) where a plain
- * <a download> silently fails and only shows "about:blank".
- * 1) Phone with file sharing → system share sheet (Save to Files / Drive / WhatsApp…).
- * 2) Share blocked because PDF building took a few seconds → "PDF ready" card; the member
- *    taps it, which gives the browser a fresh tap to allow sharing / downloading.
- * 3) Otherwise → normal download.
- */
-const plainDownload = (blob: Blob, fileName: string) => {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 60000);
-};
-
-// Real HTTP download through our own server — works in in-app browsers where blob
-// downloads open "about:blank". Returns false if the file is too big for the server.
-const serverDownload = async (blob: Blob, fileName: string): Promise<boolean> => {
-  if (blob.size > 3_100_000) return false; // base64 grows ~33%; server limit ~4.4 MB
-  const b64: string = await new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result || '').split(',')[1] || '');
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(blob);
-  });
-  if (!b64) return false;
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = '/api/pdf-download';
-  form.style.display = 'none';
-  const add = (name: string, value: string) => {
-    const t = document.createElement('textarea');
-    t.name = name; t.value = value; form.appendChild(t);
-  };
-  add('name', fileName);
-  add('data', b64);
-  document.body.appendChild(form);
-  form.submit();
-  setTimeout(() => form.remove(), 5000);
-  return true;
-};
-
-const isPhone = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
-
-const tryShareFile = async (blob: Blob, fileName: string): Promise<'shared' | 'cancelled' | 'blocked' | 'unsupported'> => {
-  try {
-    const file = new File([blob], fileName, { type: 'application/pdf' });
-    const nav: any = navigator;
-    if (!nav.share || !nav.canShare || !nav.canShare({ files: [file] })) return 'unsupported';
-    await nav.share({ files: [file], title: fileName });
-    return 'shared';
-  } catch (e: any) {
-    if (e?.name === 'AbortError') return 'cancelled';
-    return 'blocked';
-  }
-};
-
-const showPdfReadyCard = (blob: Blob, fileName: string) => {
-  const old = document.getElementById('hcrs-pdf-ready');
-  if (old) old.remove();
-  const card = document.createElement('div');
-  card.id = 'hcrs-pdf-ready';
-  card.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:2147483647;background:#0f172a;color:#fff;border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-family:Inter,"Noto Sans Malayalam",sans-serif;';
-  card.innerHTML = `
-    <div style="font-weight:900;font-size:14px;margin-bottom:4px;">✅ PDF തയ്യാർ (PDF ready)</div>
-    <div style="font-size:11px;opacity:.85;margin-bottom:10px;word-break:break-all;">${String(fileName).replace(/[<>&"]/g, '')}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button data-act="share" style="flex:1;min-width:130px;height:42px;border:0;border-radius:10px;background:#16a34a;color:#fff;font-weight:900;font-size:13px;">📤 ഷെയർ / സേവ് (Share / Save)</button>
-      <button data-act="download" style="flex:1;min-width:110px;height:42px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:900;font-size:13px;">⬇ ഡൗൺലോഡ്</button>
-      <button data-act="close" style="width:42px;height:42px;border:0;border-radius:10px;background:#475569;color:#fff;font-weight:900;font-size:16px;">✕</button>
-    </div>`;
-  document.body.appendChild(card);
-  card.addEventListener('click', async (ev) => {
-    const act = (ev.target as HTMLElement)?.closest('button')?.getAttribute('data-act');
-    if (!act) return;
-    if (act === 'close') { card.remove(); return; }
-    if (act === 'share') {
-      const r = await tryShareFile(blob, fileName);
-      if (r === 'shared' || r === 'cancelled') { if (r === 'shared') card.remove(); return; }
-      if (!(await serverDownload(blob, fileName))) plainDownload(blob, fileName);
-      card.remove();
-      return;
-    }
-    if (!(await serverDownload(blob, fileName))) plainDownload(blob, fileName);
-    card.remove();
-  });
-};
-
-export const deliverPdf = async (blob: Blob, fileName: string) => {
-  if (isPhone()) {
-    const r = await tryShareFile(blob, fileName);
-    if (r === 'shared' || r === 'cancelled') return;
-    // blocked (tap expired) or unsupported in this browser → let the member tap
-    showPdfReadyCard(blob, fileName);
-    return;
-  }
-  plainDownload(blob, fileName);
-};
-
 export const downloadCourtComboPdf = async (primaryMember: any, memberClaims: any[]) => {
   // Support both (claims, profile) and (profile, claims) call signatures, single claim or array
   let profile = primaryMember;
@@ -2282,8 +2178,8 @@ export const downloadCourtComboPdf = async (primaryMember: any, memberClaims: an
       throw new Error('Generated PDF blob is empty');
     }
 
-    // 2. Phone-safe delivery (share sheet / tap card / download)
-    await deliverPdf(blob, fileName);
+    // 2. jsPDF's own save — the method that works on phones (file + "Open" bar, no blank page)
+    pdf.save(fileName);
 
     // 3. Success message shows ONLY after the download trigger actually runs
     toast.success('PDF തയ്യാർ (PDF ready)', { id: loadingToast });
@@ -2599,8 +2495,7 @@ export const downloadFullAdminComboPdf = async (primaryMember: any, memberClaims
   try {
     const { pdf, fileName } = await generateFullAdminComboPdf(primaryMember, memberClaims);
     
-    const blob = pdf.output('blob');
-    await deliverPdf(blob, fileName);
+    pdf.save(fileName);
 
     toast.success('Admin PDF വിജയകരമായി ഡൗൺലോഡ് ചെയ്തു!', { id: loadingToast });
   } catch (err: any) {

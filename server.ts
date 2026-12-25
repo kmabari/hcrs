@@ -182,28 +182,6 @@ if (process.env.VERCEL) {
   });
 }
 
-// PDF hand-off for phone in-app browsers (WhatsApp / Chrome custom tabs) that cannot save
-// a blob: the browser posts the PDF it just built and gets it straight back as a real
-// download. Nothing is stored or logged; only a PDF (checked by its header) is echoed.
-app.post('/api/pdf-download', express.urlencoded({ extended: false, limit: '4400kb' }), (req: any, res) => {
-  try {
-    const raw = String(req.body?.data || '');
-    const buf = Buffer.from(raw.replace(/^data:application\/pdf;base64,/, ''), 'base64');
-    if (buf.length < 100 || buf.subarray(0, 5).toString('latin1') !== '%PDF-') {
-      res.status(400).type('text/plain').send('Invalid PDF');
-      return;
-    }
-    const safeName = (String(req.body?.name || 'HCRS_Member_Statement.pdf').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120) || 'HCRS.pdf').replace(/(\.pdf)?$/i, '.pdf');
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.send(buf);
-  } catch {
-    res.status(400).type('text/plain').send('Invalid PDF');
-  }
-});
-
 // Main-console APIs require a verified main-admin identity, never a URL or cached flag.
 app.use(createMainAdminGuard({
   available: () => Boolean(dbAdmin),
