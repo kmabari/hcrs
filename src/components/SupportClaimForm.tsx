@@ -4389,7 +4389,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                           <Input 
                             type="text"
                             readOnly
-                            value={NumberfmtNum(selfTotalPending)}
+                            value={fmtNum(selfTotalPending)}
                             className="pl-8 h-10 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                           />
                         </div>
@@ -5035,7 +5035,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Input 
                           type="text"
                           readOnly
-                          value={NumberfmtNum(spouseTotalPending)}
+                          value={fmtNum(spouseTotalPending)}
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                         />
                       </div>
@@ -5665,7 +5665,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Input 
                           type="text"
                           readOnly
-                          value={NumberfmtNum(parentTotalPending)}
+                          value={fmtNum(parentTotalPending)}
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                         />
                       </div>
@@ -6295,7 +6295,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Input 
                           type="text"
                           readOnly
-                          value={NumberfmtNum(childTotalPending)}
+                          value={fmtNum(childTotalPending)}
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                         />
                       </div>
