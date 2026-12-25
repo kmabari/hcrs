@@ -2124,7 +2124,7 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
         onclone: html2canvasOklchOnClone
       });
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const imgData = canvas.toDataURL('image/jpeg', 0.85);
       if (i > 0) {
         pdf.addPage('a4', 'portrait');
       }
@@ -2170,6 +2170,33 @@ const plainDownload = (blob: Blob, fileName: string) => {
   setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 60000);
 };
 
+// Real HTTP download through our own server — works in in-app browsers where blob
+// downloads open "about:blank". Returns false if the file is too big for the server.
+const serverDownload = async (blob: Blob, fileName: string): Promise<boolean> => {
+  if (blob.size > 3_100_000) return false; // base64 grows ~33%; server limit ~4.4 MB
+  const b64: string = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || '').split(',')[1] || '');
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+  if (!b64) return false;
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = '/api/pdf-download';
+  form.style.display = 'none';
+  const add = (name: string, value: string) => {
+    const t = document.createElement('textarea');
+    t.name = name; t.value = value; form.appendChild(t);
+  };
+  add('name', fileName);
+  add('data', b64);
+  document.body.appendChild(form);
+  form.submit();
+  setTimeout(() => form.remove(), 5000);
+  return true;
+};
+
 const isPhone = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 
 const tryShareFile = async (blob: Blob, fileName: string): Promise<'shared' | 'cancelled' | 'blocked' | 'unsupported'> => {
@@ -2207,10 +2234,12 @@ const showPdfReadyCard = (blob: Blob, fileName: string) => {
     if (act === 'share') {
       const r = await tryShareFile(blob, fileName);
       if (r === 'shared' || r === 'cancelled') { if (r === 'shared') card.remove(); return; }
-      plainDownload(blob, fileName);
+      if (!(await serverDownload(blob, fileName))) plainDownload(blob, fileName);
+      card.remove();
       return;
     }
-    plainDownload(blob, fileName);
+    if (!(await serverDownload(blob, fileName))) plainDownload(blob, fileName);
+    card.remove();
   });
 };
 
@@ -2535,7 +2564,7 @@ export const generateFullAdminComboPdf = async (primaryMember: any, memberClaims
         onclone: html2canvasOklchOnClone
       });
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const imgData = canvas.toDataURL('image/jpeg', 0.85);
       if (i > 0) {
         pdf.addPage('a4', 'portrait');
       }
