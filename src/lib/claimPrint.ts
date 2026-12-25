@@ -2178,8 +2178,42 @@ export const downloadCourtComboPdf = async (primaryMember: any, memberClaims: an
       throw new Error('Generated PDF blob is empty');
     }
 
-    // 2. jsPDF's own save — the method that works on phones (file + "Open" bar, no blank page)
-    pdf.save(fileName);
+    // 2. Direct blob trigger to guarantee native download across all devices
+    const blobUrl = URL.createObjectURL(blob);
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.href = blobUrl;
+    downloadAnchor.download = fileName;
+    downloadAnchor.target = '_blank';
+    downloadAnchor.rel = 'noopener noreferrer';
+    downloadAnchor.style.display = 'none';
+    document.body.appendChild(downloadAnchor);
+
+    // Dispatch real click event for full browser compatibility
+    const clickEvt = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      view: window
+    });
+    downloadAnchor.dispatchEvent(clickEvt);
+    downloadAnchor.click();
+
+    // Also trigger jsPDF built-in save as secondary guarantee where available
+    try {
+      if (typeof pdf.save === 'function') {
+        pdf.save(fileName);
+      }
+    } catch {
+      // Ignore if pdf.save is redundant with anchor click
+    }
+
+    // Clean up without revoking URL too early
+    setTimeout(() => {
+      if (document.body.contains(downloadAnchor)) {
+        document.body.removeChild(downloadAnchor);
+      }
+      URL.revokeObjectURL(blobUrl);
+    }, 60000);
+
 
     // 3. Success message shows ONLY after the download trigger actually runs
     toast.success('PDF തയ്യാർ (PDF ready)', { id: loadingToast });
@@ -2495,7 +2529,15 @@ export const downloadFullAdminComboPdf = async (primaryMember: any, memberClaims
   try {
     const { pdf, fileName } = await generateFullAdminComboPdf(primaryMember, memberClaims);
     
-    pdf.save(fileName);
+    const blob = pdf.output('blob');
+    const blobUrl = URL.createObjectURL(blob);
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.href = blobUrl;
+    downloadAnchor.download = fileName;
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    document.body.removeChild(downloadAnchor);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
 
     toast.success('Admin PDF വിജയകരമായി ഡൗൺലോഡ് ചെയ്തു!', { id: loadingToast });
   } catch (err: any) {
