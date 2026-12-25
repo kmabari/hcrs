@@ -4485,7 +4485,7 @@ export default function AdminDashboard({
                                           className={cn("h-7 px-2 text-[8.5px] font-black uppercase rounded-lg", c.companyVerification ? "text-emerald-800 border-emerald-600 bg-emerald-50" : "text-blue-700 border-blue-600/40 hover:bg-blue-50")}
                                           title="Company verification: type the verified amounts"
                                         >
-                                          {c.companyVerification ? `✔ Verified ₹${NumberfmtNum(c.companyVerification.finalNetBalance)}` : 'Verification'}
+                                          {c.companyVerification ? `✔ Verified ₹${fmtNum(c.companyVerification.finalNetBalance)}` : 'Verification'}
                                         </Button>
                                         {/* Court Print */}
                                         <Button
