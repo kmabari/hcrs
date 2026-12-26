@@ -3198,40 +3198,14 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     </div>
   );
 
-  const renderExtraIds = (k: PersonKey) => {
-    const ids = v5x[k].extraIds;
-    return (
-      <div className="mt-1.5 space-y-1.5">
-        {ids.map((v, i) => (
-          <div key={i} className="flex items-center gap-1.5">
-            <Input
-              value={v}
-              onChange={(e) => setX(k, { extraIds: ids.map((x, j) => (j === i ? e.target.value : x)) })}
-              placeholder={tPlaceholder(`Highrich ID ${i + 2}`, `ഹൈറിച്ച് ഐഡി ${i + 2}`)}
-              className="h-9 border border-slate-300 rounded-xl font-bold bg-white text-xs sm:text-sm text-slate-900 shadow-2xs flex-1 min-w-0"
-            />
-            <button
-              type="button"
-              onClick={() => setX(k, { extraIds: ids.filter((_, j) => j !== i) })}
-              className="h-9 px-2.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-black shrink-0"
-              aria-label="Remove ID"
-            >
-              ✕ {t('Remove', 'നീക്കുക')}
-            </button>
-          </div>
-        ))}
-        {ids.length < 9 && (
-          <button
-            type="button"
-            onClick={() => setX(k, { extraIds: [...ids, ''] })}
-            className="text-[11px] font-black text-purple-800 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1"
-          >
-            + ID ചേർക്കുക (Add ID)
-          </button>
-        )}
-      </div>
-    );
-  };
+  // One ID only, and only if remembered (mother ID or any one ID). Members without
+  // records can leave it blank — PAN and mobile are enough for the company to search.
+  const renderExtraIds = (_k: PersonKey) => (
+    <p className="mt-1.5 text-[11px] font-bold text-slate-600 leading-snug">
+      {t('Only if you remember: mother ID or any one ID. Otherwise leave blank — PAN and mobile are enough.',
+         'ഓർമ്മയുണ്ടെങ്കിൽ മാത്രം: മദർ ഐഡി അല്ലെങ്കിൽ ഏതെങ്കിലും ഒരു ഐഡി. ഇല്ലെങ്കിൽ ഒഴിവാക്കാം — പാൻ കാർഡും മൊബൈൽ നമ്പറും മതി.')}
+    </p>
+  );
 
   const renderOldMobileField = (k: PersonKey) => {
     const x = v5x[k];
@@ -4616,7 +4590,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   {/* Joining Date Column */}
                   <FormFieldBox 
                     id="field-customerJoiningDate"
-                    label={tLabel('Joining Date', 'കമ്പനിയിൽ ചേർന്ന തീയതി (Joining Date)')}
+                    label={tLabel('Joining Date (only if you remember)', 'കമ്പനിയിൽ ചേർന്ന തീയതി – ഓർമ്മയുണ്ടെങ്കിൽ മാത്രം (Joining Date)')}
                     icon="📅"
                     theme="blue"
                     optional
@@ -5300,7 +5274,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   {renderOldMobileField('spouse')}
 
                   <FormFieldBox
-                    label={tLabel('Joining Date', 'കമ്പനിയിൽ ചേർന്ന തീയതി (Joining Date)')}
+                    label={tLabel('Joining Date (only if you remember)', 'കമ്പനിയിൽ ചേർന്ന തീയതി – ഓർമ്മയുണ്ടെങ്കിൽ മാത്രം (Joining Date)')}
                     icon="📅"
                     badge={t('Optional', 'ഓപ്ഷണൽ')}
                     badgeType="optional"
@@ -5926,7 +5900,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   {renderOldMobileField('parent')}
 
                   <FormFieldBox
-                    label={tLabel('Joining Date', 'കമ്പനിയിൽ ചേർന്ന തീയതി (Joining Date)')}
+                    label={tLabel('Joining Date (only if you remember)', 'കമ്പനിയിൽ ചേർന്ന തീയതി – ഓർമ്മയുണ്ടെങ്കിൽ മാത്രം (Joining Date)')}
                     icon="📅"
                     badge={t('Optional', 'ഓപ്ഷണൽ')}
                     badgeType="optional"
@@ -6577,7 +6551,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   {renderOldMobileField('child')}
 
                   <FormFieldBox
-                    label={tLabel('Joining Date', 'കമ്പനിയിൽ ചേർന്ന തീയതി (Joining Date)')}
+                    label={tLabel('Joining Date (only if you remember)', 'കമ്പനിയിൽ ചേർന്ന തീയതി – ഓർമ്മയുണ്ടെങ്കിൽ മാത്രം (Joining Date)')}
                     icon="📅"
                     badge={t('Optional', 'ഓപ്ഷണൽ')}
                     badgeType="optional"
