@@ -4034,6 +4034,59 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
     }
   });
 
+  // HELP DESK (main admin only, read-only): Razorpay payments made from one mobile number in a
+  // date window (max 16 days per call; the browser walks back 60 days in steps). Matches the
+  // payment's contact number or its notes.mobile, then says whether HCRS recorded it.
+  app.get(["/api/admin/helpdesk-payments", "/admin/helpdesk-payments"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: "HCRS server database connection is unavailable." });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: "Main admin access is required" });
+      const clean = (v: any) => String(v || '').replace(/\D/g, '').slice(-10);
+      const mobile = clean(req.query.mobile);
+      if (!/^\d{10}$/.test(mobile)) return res.status(400).json({ error: "A valid 10-digit mobile number is required." });
+      const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+      const fromStr = String(req.query.from || ''), toStr = String(req.query.to || '');
+      if (!isDate(fromStr) || !isDate(toStr)) return res.status(400).json({ error: "from/to dates (YYYY-MM-DD) are required." });
+      const istStart = (d: string) => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd, -5, -30, 0, 0); };
+      const fromMs = istStart(fromStr), toMs = istStart(toStr) + 86400000 - 1;
+      if (!(toMs > fromMs) || toMs - fromMs > 17 * 86400000) return res.status(400).json({ error: "Date window must be 1–16 days." });
+      const { keyId, keySecret } = getRazorpayCredentials();
+      if (!keyId || !keySecret) return res.status(503).json({ error: "Razorpay credentials are unavailable." });
+      const authHeader = "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+      const from = Math.floor(fromMs / 1000), to = Math.floor(toMs / 1000);
+      const rows: any[] = [];
+      let skip = 0;
+      while (skip < 3000) {
+        const rpRes = await fetch(`https://api.razorpay.com/v1/payments?from=${from}&to=${to}&count=100&skip=${skip}`, { headers: { Authorization: authHeader } });
+        const rpBody: any = await rpRes.json().catch(() => ({}));
+        if (!rpRes.ok) return res.status(rpRes.status || 502).json({ error: rpBody?.error?.description || "Razorpay lookup failed." });
+        const items: any[] = Array.isArray(rpBody.items) ? rpBody.items : [];
+        for (const p of items) {
+          const notes = p?.notes || {};
+          if (clean(p?.contact) !== mobile && clean(notes.mobile) !== mobile) continue;
+          const payDoc = await dbAdmin.collection('payments').doc(String(p.id)).get();
+          const pd: any = payDoc.exists ? payDoc.data() || {} : {};
+          rows.push({
+            paymentId: p.id || '', orderId: p.order_id || '', amount: Number(p.amount || 0) / 100,
+            status: p.status || '', method: p.method || '',
+            createdAt: p.created_at ? new Date(Number(p.created_at) * 1000).toISOString() : '',
+            paymentType: notes.paymentType || (Number(p.amount) === 10000 ? 'renewal' : Number(p.amount) === 20000 ? 'registration' : ''),
+            hcrsRecorded: payDoc.exists && pd.status === 'SUCCESS',
+            hcrsStatus: pd.paymentStatus || pd.status || ''
+          });
+        }
+        if (items.length < 100) break;
+        skip += 100;
+      }
+      rows.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      return res.json({ success: true, readOnly: true, mobile, from: fromStr, to: toStr, rows });
+    } catch (err: any) {
+      console.error("[Help Desk Payments] Error:", err?.message || err);
+      return res.status(500).json({ error: "Help desk payment lookup failed." });
+    }
+  });
+
   // READ-ONLY DAILY PAYMENT EXCEPTIONS: find every captured Razorpay payment whose
   // HCRS payment record/member activation is missing or inconsistent.
   app.get(["/api/admin/payment-exceptions", "/admin/payment-exceptions"], async (req, res) => {

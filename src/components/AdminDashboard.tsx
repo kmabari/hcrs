@@ -8,6 +8,7 @@ import RecordsAuditPanel from './RecordsAuditPanel';
 import ExtraLoginsPanel from './ExtraLoginsPanel';
 import ClaimMobileConflictsPanel from './ClaimMobileConflictsPanel';
 import ClaimGeoIssuesPanel from './ClaimGeoIssuesPanel';
+import HelpDeskPanel from './HelpDeskPanel';
 import { familyOrder, relationLabelOf } from '../lib/familySlots';
 import { claimHighrichIds, claimHighrichIdsText, samePanClaimIds, SAME_PAN_LABEL, latestConsent, hasV51Consent, filledByLabel, MIGRATION_CONSENT_LABEL, CONSENT_TEXT_VERSION } from '../lib/claimV5';
 import RenewalPaymentsReport from './RenewalPaymentsReport';
@@ -3506,6 +3507,11 @@ export default function AdminDashboard({
             </Button>
           </div>
         </header>
+
+        {/* MAIN ADMIN HELP DESK: mobile search → member + card + payment check/repair */}
+        {isSuperAdmin && (
+          <HelpDeskPanel members={members} claims={claims} getStatus={getEffectiveMemberStatus} onViewCard={(m) => setViewingMember(m)} />
+        )}
 
         {/* TOP QUICK NAVIGATION TABS BAR - Always accessible on all screen sizes */}
         <div className="w-full min-w-0 max-w-full overflow-x-auto py-2.5 px-1 scrollbar-thin border-b border-slate-200/70 bg-white/60 backdrop-blur-md rounded-2xl shadow-xs">
