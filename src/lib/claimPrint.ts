@@ -4,12 +4,13 @@ import html2canvas from 'html2canvas';
 import { html2canvasOklchOnClone } from './imageUtils';
 import { sanitizeMemberAddress } from './utils';
 import { toast } from 'sonner';
-import { fmtDate, fmtDateTime, fmtNum } from './format';
+import { fmtDate, fmtDateTime, fmtNum, validJoiningDate } from './format';
 
 // Wording for the company verification block. Placeholder until the company's advocate finalises it.
 export const VERIFICATION_NOTE = 'Verified against company records as available on 07.12.2023, without prejudice to the rights and contentions of the company in pending proceedings.';
 import { districtName as geoDistrictName, normalizeConstituency } from './geo';
 import { familyOrder, relationLabelOf } from './familySlots';
+import { claimHighrichIds, latestConsent, hasV51Consent, filledByLabel, MIGRATION_CONSENT_LABEL } from './claimV5';
 
 export const formatClaimDateTime = (ts: any): string => {
   // v5: always DD/MM/YYYY, hh:mm AM/PM; never "[object Object]" (handles JSON `_seconds` timestamps too)
@@ -834,7 +835,7 @@ export const renderPersonCourtClaimPage = (
   const cvEsc = (t: any) => String(t ?? '').replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' } as any)[ch]);
   const cvDate = cv?.auditDate ? fmtDate(cv.auditDate) : '';
 
-  const joiningDateRaw = claim.joiningDate || (isSelf ? (userProf?.joiningDate || claim.registrationDate || userProf?.registrationDate) : '');
+  const joiningDateRaw = validJoiningDate(claim.joiningDate || (isSelf ? userProf?.joiningDate : ''));
   const joiningDateStr = joiningDateRaw ? formatClaimDateOnly(joiningDateRaw) : '................................';
 
   // ---- Redesigned form (shared by customer print, admin print and PDF) ----
@@ -865,8 +866,13 @@ export const renderPersonCourtClaimPage = (
   const joinParts = fxDateParts(joiningDateRaw);
   const stmtDateText = stmtParts[0] ? `${stmtParts[0]} / ${stmtParts[1]} / ${stmtParts[2]}` : 'DD / MM / YYYY';
   const mobileDigits = String(individualMobile || primaryMobile || '').replace(/\D/g, '').slice(-10);
-  const hrId = String(claim.highrichId || '').trim();
+  const hrIds = claimHighrichIds(claim);
+  const hrId = hrIds[0] || '';
   const hrBoxCount = Math.min(Math.max(12, hrId.length), 18);
+  // v5: more than one Highrich ID → printed as a comma-separated line instead of character boxes.
+  const hrIdHtml = hrIds.length > 1
+    ? `<div class="fx-lines fx-lines-1" style="font-size: ${hrIds.join(', ').length > 34 ? 9 : 11}px; line-height: 21px;">${fxEsc(hrIds.join(', '))}</div>`
+    : fxBoxes(hrId, hrBoxCount);
   const panChars = String(panStr || '').replace(/\s/g, '').toUpperCase().slice(0, 10);
   const nameText = fxEsc(memberName === 'N/A' ? '' : memberName);
   const distText = fxEsc(`${districtName}${asslyName && asslyName !== 'N/A' ? ' • ' + asslyName : ''}`);
@@ -874,10 +880,15 @@ export const renderPersonCourtClaimPage = (
   const placeText = fxEsc(claim.place || claim.declarationPlace || userProf?.place || '');
   const cvOn = !!cv;
   // v5 consent record: new forms carry consentRecord; older forms rely on the HCRS membership consent (nothing written to DB).
-  const consentRec: any = claim.consentRecord || (Array.isArray(claim.consentHistory) && claim.consentHistory.length ? claim.consentHistory[claim.consentHistory.length - 1] : null);
-  const consentLine = consentRec
-    ? fxEsc(`Consent recorded online: ${fmtDateTime(consentRec.acceptedAt) || '-'} • Consent text ${consentRec.version || ''}${consentRec.filledBy ? ' • Filled by: ' + consentRec.filledBy : ''}`)
-    : `Form submitted: ${fxEsc(fmtDate(claim.createdAt) || '-')} • അധിക നിബന്ധനകൾ: HCRS അംഗത്വ സമ്മതം പ്രകാരം`;
+  // v5.1: the consent/authorisation line is shown only when the member actually ticked the v5.1 ticks;
+  // older records are labelled as migration and are never shown as if those ticks were given.
+  const consentRec: any = latestConsent(claim);
+  const fbText = filledByLabel(consentRec?.filledBy || claim.filledBy, 'both', false);
+  const consentLine = consentRec && hasV51Consent(consentRec)
+    ? fxEsc(`സമ്മതവും അധികാരപ്പെടുത്തലും ഓൺലൈനായി രേഖപ്പെടുത്തിയത്: ${fmtDateTime(consentRec.acceptedAt) || '-'} – Consent text ${consentRec.consentTextVersion || consentRec.version || ''}${fbText ? ' – Filled by: ' + fbText : ''}`)
+    : consentRec
+      ? fxEsc(`Consent recorded online: ${fmtDateTime(consentRec.acceptedAt) || '-'} • Consent text ${consentRec.version || ''}${fbText ? ' • Filled by: ' + fbText : ''} • അധിക നിബന്ധനകൾ: ${MIGRATION_CONSENT_LABEL}`)
+      : `Form submitted: ${fxEsc(fmtDate(claim.createdAt) || '-')} • അധിക നിബന്ധനകൾ: ${fxEsc(MIGRATION_CONSENT_LABEL)}`;
   // Family forms: say whose household this belongs to and the relation.
   const relText = String(claim.relationLabel || claim.relation || '').trim();
   const mainName = String(userProf?.name || '').trim();
@@ -924,7 +935,7 @@ export const renderPersonCourtClaimPage = (
             <div class="fx-label">CUSTOMER PAN CARD NUMBER</div>
             ${fxBoxes(panChars, 10)}
             <div class="fx-label">CUSTOMER ID / HR ID / MEMBER ID</div>
-            ${fxBoxes(hrId, hrBoxCount)}
+            ${hrIdHtml}
             <div class="fx-label">JOINING DATE</div>
             ${fxBoxes(joinParts.join(''), 8, { gapAfter: [1, 3] })}
             <div class="fx-hint">DD &nbsp;&nbsp;MM &nbsp;&nbsp;&nbsp;YYYY</div>
@@ -933,9 +944,9 @@ export const renderPersonCourtClaimPage = (
 
         <div class="fx-sec fx-sec-teal">2. FINANCIAL STATEMENT – AMOUNT RECEIVED IN THE COURSE OF BUSINESS<br/><span>FOR SUPPLY OF GOODS &amp; PROVISION OF SERVICES</span></div>
         <div class="fx-orange-rule"></div>
-        <div class="fx-amount fx-amount-blue"><div class="fx-amount-label">ADVANCE PAYMENT AMOUNT (₹)</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(paidVal), 10, { align: 'right', size: 'lg' })}</div>
+        <div class="fx-amount fx-amount-blue"><div class="fx-amount-label">CONSIGNMENT ADVANCE PAID (₹)</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(paidVal), 10, { align: 'right', size: 'lg' })}</div>
         <div class="fx-amount fx-amount-teal"><div class="fx-amount-label">AMOUNT RECEIVED (₹)</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(receivedVal), 10, { align: 'right', size: 'lg' })}</div>
-        <div class="fx-amount fx-amount-orange"><div class="fx-amount-label">BALANCE AMOUNT (₹)</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(pendingBalance), 10, { align: 'right', size: 'lg' })}</div>
+        <div class="fx-amount fx-amount-orange"><div class="fx-amount-label">BALANCE AMOUNT (₹)${pendingBalance < 0 ? ' <span style="font-size: 11px; color: #0f172a;">— ബാക്കി ഇല്ല / No balance</span>' : ''}</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(pendingBalance), 10, { align: 'right', size: 'lg' })}</div>
 
         <div class="fx-sec fx-sec-blue" style="margin-top: 8px;">3. CUSTOMER DECLARATION &amp; CONFIRMATION</div>
         <div class="fx-card fx-card-teal fx-decl">
@@ -961,7 +972,7 @@ export const renderPersonCourtClaimPage = (
             <div class="fx-vrow"><span class="fx-label">1. ADVANCE AMOUNT:</span>${fxBoxes(cvNum(cv?.advanceAmount), 10, { align: 'right', size: 'sm' })}</div>
             <div class="fx-vrow"><span class="fx-label">3. BALANCE AS PER COMPANY RECORDS:</span>${fxBoxes(cvNum(cv?.finalNetBalance), 10, { align: 'right', size: 'sm' })}</div>
             <div class="fx-vrow"><span class="fx-label">2. VERIFIED AMOUNT RECEIVED:</span>${fxBoxes(cvNum(cv?.returnReceived), 10, { align: 'right', size: 'sm' })}</div>
-            <div class="fx-vrow"><span class="fx-label">4. BANK LEDGER FOLIO / UTR:</span>${fxBoxes(cv && cv.bankRef ? String(cv.bankRef) : '', 12, { size: 'sm' })}</div>
+            <div class="fx-vrow"><span class="fx-label">4. VERIFICATION REF:</span>${fxBoxes(cv && cv.bankRef ? String(cv.bankRef) : '', 12, { size: 'sm' })}</div>
           </div>
           <div class="fx-checks">
             <span>${cvTick(cvOn)} RECORDS VERIFIED</span>
@@ -984,7 +995,7 @@ export const renderPersonCourtClaimPage = (
           </div>
         </div>
         <div style="font-size: 7.5px; color: #334155; margin-top: 3px; line-height: 1.25; text-align: center;">
-          Any amount, if paid, shall be paid only to the member's own bank account. &nbsp;•&nbsp; This is a facilitation record prepared by HCRS. It is not a court document, not a guarantee of payment, and creates no new liability.
+          Any amount, if paid, shall be paid only to the member's own bank account. &nbsp;•&nbsp; Not an application for payment. A record of the member's amounts, prepared by HCRS with the member's consent, to be used as proof at any stage, depending on the course and outcome of the pending proceedings. Creates no new liability.
         </div>
       </div>
     </div>
@@ -1064,11 +1075,9 @@ export const renderPersonFullAdminClaimPage = (
       isChild ? claim.childJoiningDate : ''
     )) ||
     userProf?.joiningDate ||
-    claim.registrationDate ||
-    userProf?.registrationDate ||
-    userProf?.regDate ||
     '';
-  const joiningDateStr = joiningDateRaw ? formatClaimDateOnly(joiningDateRaw) : 'N/A';
+  const joiningDateRaw2 = validJoiningDate(joiningDateRaw);
+  const joiningDateStr = joiningDateRaw2 ? formatClaimDateOnly(joiningDateRaw2) : 'നൽകിയിട്ടില്ല (Not provided)';
 
   const adminPaid = Number(claim.totalPaid) || 0;
   const adminReceived = Number(claim.totalReceived) || 0;
@@ -1136,7 +1145,7 @@ export const renderPersonFullAdminClaimPage = (
             </div>
             <div>
               <span class="meta-label">Customer ID</span>
-              <span class="meta-val font-mono" style="color: #003366; font-size: 12px;">${claim.highrichId || 'Not provided'}</span>
+              <span class="meta-val font-mono" style="color: #003366; font-size: 12px;">${claimHighrichIds(claim).join(', ') || 'Not provided'}</span>
             </div>
             <div>
               <span class="meta-label">PAN Card Number</span>
@@ -1298,6 +1307,46 @@ export const renderPersonFullAdminClaimPage = (
   `;
 };
 
+
+/**
+ * Print / view target shown as a full-screen layer INSIDE the same page (iframe),
+ * instead of window.open('', '_blank'). New blank windows show an empty "about:blank"
+ * page in Android in-app browsers / Firefox. The layer keeps the form's own toolbar
+ * (Print / WhatsApp / Close), so the "view" (eye) button still shows the real form and
+ * it stays on screen after the print dialog closes (screenshots still possible).
+ */
+export const openPrintTarget = (): Window | null => {
+  const overlay = document.createElement('div');
+  overlay.setAttribute('role', 'dialog');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#e2e8f0;display:flex;flex-direction:column;';
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'flex:1;width:100%;height:100%;border:0;background:#ffffff;';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.textContent = '✕';
+  closeBtn.setAttribute('aria-label', 'Close');
+  closeBtn.style.cssText = 'position:absolute;bottom:16px;right:16px;z-index:2147483647;width:40px;height:40px;border-radius:9999px;border:0;background:#ef4444;color:#fff;font-size:20px;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.25);cursor:pointer;';
+  overlay.appendChild(frame);
+  overlay.appendChild(closeBtn);
+  document.body.appendChild(overlay);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  const remove = () => {
+    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    document.body.style.overflow = prevOverflow;
+  };
+  closeBtn.onclick = remove;
+  const w = frame.contentWindow;
+  if (!w) { remove(); return null; }
+  // The form's own "Close" button calls window.close(); inside the layer that must close the layer.
+  const patchClose = () => { try { (frame.contentWindow as any).close = remove; } catch { /* ignore */ } };
+  patchClose();
+  frame.addEventListener('load', patchClose);
+  setTimeout(patchClose, 300);
+  setTimeout(patchClose, 1500);
+  return w;
+};
+
 /**
  * Print Court Claim Report (Single person or individual claim)
  */
@@ -1306,7 +1355,7 @@ export const printCourtClaimReport = (claim: any, memberProfile?: any) => {
   const tokenDisplay = claim.tokenNo ?? claim.serialNo ?? 'N/A';
   const name = claim.userName || claim.claimantName || claim.name || claim.spouseName || claim.parentName || claim.childName || (claim.relation === 'Self' ? memberProfile?.name : '') || memberProfile?.name || 'Member';
 
-  const printWin = window.open('', '_blank');
+  const printWin = openPrintTarget();
   if (!printWin) {
     alert('Please allow popups to print the report.');
     return;
@@ -1754,7 +1803,7 @@ export const printCourtComboReport = (primaryMember: any, memberClaims: any[]) =
   const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
 
-  const printWin = window.open('', '_blank');
+  const printWin = openPrintTarget();
   if (!printWin) {
     alert('Please allow popups to print the report.');
     return;
@@ -1980,8 +2029,8 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
   const primeName = totalCount === 1 ? singleName : (profile?.name || cleanClaims[0]?.userName || 'Member');
   const safeName = primeName.replace(/[^a-zA-Z0-9]/g, '_');
   const fileName = totalCount === 1
-    ? `Consignment_Advance_Refund_Form_${safeName}.pdf`
-    : `Consignment_Advance_Refund_Form_${safeName}_Combo_${totalCount}P.pdf`;
+    ? `HCRS_Member_Statement_${safeName}.pdf`
+    : `HCRS_Member_Statement_${safeName}_Family_${totalCount}P.pdf`;
 
   const totalPaid = cleanClaims.reduce((sum, c) => sum + (Number(c.totalPaid) || 0), 0);
   const totalReceived = cleanClaims.reduce((sum, c) => sum + (Number(c.totalReceived) || 0), 0);
@@ -2083,7 +2132,7 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
         onclone: html2canvasOklchOnClone
       });
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const imgData = canvas.toDataURL('image/jpeg', 0.85);
       if (i > 0) {
         pdf.addPage('a4', 'portrait');
       }
@@ -2108,6 +2157,7 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
 /**
  * Direct .PDF File Download
  */
+
 export const downloadCourtComboPdf = async (primaryMember: any, memberClaims: any[]) => {
   // Support both (claims, profile) and (profile, claims) call signatures, single claim or array
   let profile = primaryMember;
@@ -2136,15 +2186,33 @@ export const downloadCourtComboPdf = async (primaryMember: any, memberClaims: an
       throw new Error('Generated PDF blob is empty');
     }
 
-    // 2. Single plain download. (Old code opened target="_blank" and fired three triggers;
-    //    on Android in-app browsers / Firefox that showed an empty about:blank page.)
+    // 2. Direct blob trigger to guarantee native download across all devices
     const blobUrl = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement('a');
     downloadAnchor.href = blobUrl;
     downloadAnchor.download = fileName;
+    downloadAnchor.target = '_blank';
+    downloadAnchor.rel = 'noopener noreferrer';
     downloadAnchor.style.display = 'none';
     document.body.appendChild(downloadAnchor);
+
+    // Dispatch real click event for full browser compatibility
+    const clickEvt = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      view: window
+    });
+    downloadAnchor.dispatchEvent(clickEvt);
     downloadAnchor.click();
+
+    // Also trigger jsPDF built-in save as secondary guarantee where available
+    try {
+      if (typeof pdf.save === 'function') {
+        pdf.save(fileName);
+      }
+    } catch {
+      // Ignore if pdf.save is redundant with anchor click
+    }
 
     // Clean up without revoking URL too early
     setTimeout(() => {
@@ -2154,8 +2222,9 @@ export const downloadCourtComboPdf = async (primaryMember: any, memberClaims: an
       URL.revokeObjectURL(blobUrl);
     }, 60000);
 
+
     // 3. Success message shows ONLY after the download trigger actually runs
-    toast.success('PDF ഫയൽ വിജയകരമായി ഡൗൺലോഡ് ചെയ്തു!', { id: loadingToast });
+    toast.success('PDF തയ്യാർ (PDF ready)', { id: loadingToast });
   } catch (err: any) {
     console.error('Error downloading PDF:', err);
     toast.error('PDF ഡൗൺലോഡ് ചെയ്യാൻ സാധിച്ചില്ല: ' + (err?.message || 'Error'), { id: loadingToast });
@@ -2247,7 +2316,7 @@ export const printFullAdminClaimReport = (claim: any, memberProfile?: any) => {
   const tokenDisplay = claim.tokenNo ?? claim.serialNo ?? 'N/A';
   const name = claim.userName || memberProfile?.name || 'Member';
 
-  const printWin = window.open('', '_blank');
+  const printWin = openPrintTarget();
   if (!printWin) {
     alert('Please allow popups to print the report.');
     return;
@@ -2291,7 +2360,7 @@ export const printFullAdminComboReport = (primaryMember: any, memberClaims: any[
   const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
 
-  const printWin = window.open('', '_blank');
+  const printWin = openPrintTarget();
   if (!printWin) {
     alert('Please allow popups to print the report.');
     return;
@@ -2433,7 +2502,7 @@ export const generateFullAdminComboPdf = async (primaryMember: any, memberClaims
         onclone: html2canvasOklchOnClone
       });
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const imgData = canvas.toDataURL('image/jpeg', 0.85);
       if (i > 0) {
         pdf.addPage('a4', 'portrait');
       }

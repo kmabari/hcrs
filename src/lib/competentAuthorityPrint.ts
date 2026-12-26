@@ -9,8 +9,7 @@ import {
   formatClaimDateOnly,
   compareMobiles,
   renderPersonCourtClaimPage,
-  getCourtReportBaseStyles
-} from './claimPrint';
+  getCourtReportBaseStyles, openPrintTarget } from './claimPrint';
 
 /**
  * Escapes HTML characters to prevent breaking table markup.
@@ -622,7 +621,7 @@ export const printCompetentAuthorityClaimReport = (primaryMember: any, claims: a
     return;
   }
 
-  const printWin = window.open('', '_blank');
+  const printWin = openPrintTarget();
   if (!printWin) {
     alert('Please allow popups to print the report.');
     return;
@@ -829,7 +828,7 @@ export const printManagementAndCompetentAuthorityComboReport = (primaryMember: a
     return;
   }
 
-  const printWin = window.open('', '_blank');
+  const printWin = openPrintTarget();
   if (!printWin) {
     alert('Please allow popups to print the report.');
     return;

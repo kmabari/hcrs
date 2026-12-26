@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { fmtDate, fmtId, fmtNum } from '../lib/format';
+import { fmtDate, fmtId, fmtNum, validJoiningDate } from '../lib/format';
 import { DistrictSelect, ConstituencySelect } from './GeoSelect';
-import { normalizeDistrict, normalizeConstituency, constituenciesFor } from '../lib/geo';
+import { normalizeDistrict, normalizeConstituency, constituenciesFor, districtLabel } from '../lib/geo';
 import { type ChildSlot, CHILD_SLOTS, isChildRelation, childGenderKnown, childRelOf, childSlotNo, childSlotKey, childSlotFormNo, childSlotMl, childSlotEn } from '../lib/familySlots';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
+import { CONSENT_TEXT_VERSION, CONSENT_TICKS, HEALTH_CONSENT, NEW_CONSENT_TICK_IDS, latestConsent, hasV51Consent, normMobile10, claimHighrichIdsText } from '../lib/claimV5';
 import { motion, AnimatePresence } from 'motion/react';
 import html2canvas from 'html2canvas';
 import { html2canvasOklchOnClone, triggerFileDownload } from '../lib/imageUtils';
@@ -53,6 +54,22 @@ import { collection, addDoc, query, where, getDocs, doc, serverTimestamp, update
 import { subscribeToOrgSettings, OrgSettings, defaultSettings } from '@/src/lib/cms';
 import { printCourtComboReport, printCourtClaimReport, shareCourtComboPdf, downloadCourtComboPdf, getCourtComboHtml, getSingleCourtClaimHtml } from '../lib/claimPrint';
 import { sendWAClaimMessage } from '../lib/whatsapp';
+
+
+// v5: Self form location comes from the member profile and is shown read-only,
+// so the form, print and district counts always agree. Change it in the profile.
+function ProfileLockedValue({ value }: { value: string }) {
+  return (
+    <div className="space-y-1">
+      <div className="h-10 flex items-center px-3 border border-slate-200 rounded-xl font-bold bg-slate-100 text-xs sm:text-sm text-slate-800 shadow-2xs select-text">
+        {value}
+      </div>
+      <p className="text-[10px] sm:text-[11px] font-bold text-emerald-700">
+        ✓ പ്രൊഫൈലിൽ നിന്ന് • മാറ്റണമെങ്കിൽ പ്രൊഫൈൽ എഡിറ്റ് ചെയ്യുക (From profile)
+      </p>
+    </div>
+  );
+}
 import { sanitizeMemberAddress } from '@/src/lib/utils';
 
 interface CategoryDetail {
@@ -886,6 +903,35 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
   const [parentConsentLegal, setParentConsentLegal] = useState(false);
   const [childConsentLegal, setChildConsentLegal] = useState(false);
 
+  // v5 phase 2: per-form extras (old registered mobile, extra Highrich IDs, consent ticks, filled by, health consent).
+  // One object per form; the child entry belongs to the child slot currently open in the editor.
+  type PersonKey = 'self' | 'spouse' | 'parent' | 'child';
+  type V5Extra = {
+    oldMobile: string; oldSame: boolean; extraIds: string[]; healthConsent: boolean;
+    cUse: boolean; cNoAssurance: boolean; cAuthorise: boolean; tickedAt: Record<string, string>;
+    fbType: '' | 'self' | 'family' | 'volunteer'; fbName: string; fbPhone: string;
+  };
+  const emptyV5Extra = (): V5Extra => ({ oldMobile: '', oldSame: false, extraIds: [], healthConsent: false, cUse: false, cNoAssurance: false, cAuthorise: false, tickedAt: {}, fbType: '', fbName: '', fbPhone: '' });
+  const [v5x, setV5x] = useState<Record<PersonKey, V5Extra>>(() => ({ self: emptyV5Extra(), spouse: emptyV5Extra(), parent: emptyV5Extra(), child: emptyV5Extra() }));
+  const setX = (k: PersonKey, patch: Partial<V5Extra>) => setV5x(prev => ({ ...prev, [k]: { ...prev[k], ...patch } }));
+  /** Restores the extras from a saved claim. New consent ticks are restored only if the member really ticked them (v5.1); never for old records. */
+  const v5FromClaim = (claim: any): V5Extra => {
+    const rec = latestConsent(claim);
+    const ticked = hasV51Consent(rec);
+    const fb = claim?.filledBy && typeof claim.filledBy === 'object' ? claim.filledBy : null;
+    return {
+      oldMobile: String(claim?.oldRegisteredMobile || ''),
+      oldSame: !!claim?.oldMobileSameAsCurrent,
+      extraIds: Array.isArray(claim?.highrichIds) ? claim.highrichIds.slice(1).map((x: any) => String(x ?? '').trim()).filter(Boolean) : [],
+      healthConsent: !!claim?.healthConsent,
+      cUse: ticked, cNoAssurance: ticked, cAuthorise: ticked,
+      tickedAt: ticked && rec?.tickTimes && typeof rec.tickTimes === 'object' ? { ...rec.tickTimes } : {},
+      fbType: fb && ['self', 'family', 'volunteer'].includes(fb.type) ? fb.type : '',
+      fbName: fb?.name ? String(fb.name) : '',
+      fbPhone: fb?.phone ? String(fb.phone) : '',
+    };
+  };
+
   // Customer / Declarant Profile Inputs for Customer Settlement Form
   const [customerName, setCustomerName] = useState(user?.name || '');
   const [customerMobile, setCustomerMobile] = useState(user?.mobile || '');
@@ -894,6 +940,33 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
   const [customerConstituency, setCustomerConstituency] = useState(user?.assemblyConstituency || user?.constituency || (user as any)?.assembly || (user as any)?.mandalam || (user as any)?.ward || '');
   const [customerPostOffice, setCustomerPostOffice] = useState(user?.postOffice || (user as any)?.po || '');
   const [customerPincode, setCustomerPincode] = useState(user?.pincode || (user as any)?.pin || (user as any)?.postalCode || '');
+
+  // v5: profile-locked location for the Self form (valid profile value → read-only)
+  const profileLoc = useMemo(() => {
+    const u: any = user || {};
+    const rawD = u.district || u.userDistrict || '';
+    const d = normalizeDistrict(rawD);
+    const rawC = u.assemblyConstituency || u.constituency || u.assembly || u.mandalam || '';
+    const c = d && d !== 'OUT' ? normalizeConstituency(rawC, d) : String(rawC || '').trim();
+    const cOk = !!c && (d === 'OUT' || constituenciesFor(d).includes(c));
+    const po = String(u.postOffice || u.po || '').trim();
+    const pin = String(u.pincode || u.pin || u.postalCode || '').replace(/\D/g, '');
+    const addr = sanitizeMemberAddress(u.houseName || u.house || u.address || u.residentialAddress || '');
+    return {
+      district: d, districtLocked: !!d,
+      constituency: c, constituencyLocked: !!d && cOk,
+      postOffice: po, postOfficeLocked: !!po,
+      pincode: pin, pincodeLocked: /^\d{6}$/.test(pin),
+      address: addr, addressLocked: !!String(addr || '').trim(),
+    };
+  }, [user]);
+  useEffect(() => {
+    if (profileLoc.districtLocked && customerDistrict !== profileLoc.district) setCustomerDistrict(profileLoc.district);
+    if (profileLoc.constituencyLocked && customerConstituency !== profileLoc.constituency) setCustomerConstituency(profileLoc.constituency);
+    if (profileLoc.postOfficeLocked && customerPostOffice !== profileLoc.postOffice) setCustomerPostOffice(profileLoc.postOffice);
+    if (profileLoc.pincodeLocked && customerPincode !== profileLoc.pincode) setCustomerPincode(profileLoc.pincode);
+    if (profileLoc.addressLocked && customerAddress !== profileLoc.address) setCustomerAddress(profileLoc.address);
+  }, [profileLoc, customerDistrict, customerConstituency, customerPostOffice, customerPincode, customerAddress]);
   const [customerPan, setCustomerPan] = useState(user?.panNumber || (user as any)?.pan || '');
   // Auto-filled Declaration Place (Post Office -> District -> Fallback)
   const initialAutoPlace = (user?.postOffice || (user as any)?.po || user?.district || (user as any)?.userDistrict || (user as any)?.place || (user as any)?.location || '').trim();
@@ -987,8 +1060,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
   const [settlementIfsc, setSettlementIfsc] = useState(user?.settlementIfsc || user?.ifscCode || '');
 
   // Joining Date state variables
-  const [customerJoiningDate, setCustomerJoiningDate] = useState((user as any)?.joiningDate || (user as any)?.registrationDate || '');
-  const [selfJoiningDate, setSelfJoiningDate] = useState((user as any)?.joiningDate || (user as any)?.registrationDate || '');
+  const [customerJoiningDate, setCustomerJoiningDate] = useState(validJoiningDate((user as any)?.joiningDate) || '');
+  const [selfJoiningDate, setSelfJoiningDate] = useState(validJoiningDate((user as any)?.joiningDate) || '');
   const [spouseJoiningDate, setSpouseJoiningDate] = useState('');
   const [parentJoiningDate, setParentJoiningDate] = useState('');
   const [childJoiningDate, setChildJoiningDate] = useState('');
@@ -1183,6 +1256,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     setChildCategories([]); setChildOtherCategory(''); setChildCategoryDetails({}); setChildNoBreakup(false);
     setChildTotalPaid(0); setChildTotalReceived(0); setChildTotalPending(0); setChildNotes(''); setChildSerialNo(''); setChildPan('');
     setChildPaymentDate(''); setChildTransactionRef(''); setChildJoiningDate('');
+    setX('child', emptyV5Extra());
   };
   const switchChildSlot = (slot: ChildSlot) => {
     childSlotTouched.current = true;
@@ -1290,6 +1364,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
   // Helper functions to populate form fields from existing claim records when editing
   const populateSelfFromClaim = (claim: any) => {
     if (!claim) return;
+    setV5x(prev => ({ ...prev, self: v5FromClaim(claim) }));
     if (claim.userName) {
       setSelfName(claim.userName);
       setCustomerName(claim.userName);
@@ -1333,13 +1408,14 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     if (claim.consentLegal !== undefined) setConsentLegal(!!claim.consentLegal);
     if (claim.place || claim.customerPlace) setCustomerPlace(claim.place || claim.customerPlace);
     if (claim.joiningDate) {
-      setSelfJoiningDate(claim.joiningDate);
-      setCustomerJoiningDate(claim.joiningDate);
+      setSelfJoiningDate(validJoiningDate(claim.joiningDate) || '');
+      setCustomerJoiningDate(validJoiningDate(claim.joiningDate) || '');
     }
   };
 
   const populateSpouseFromClaim = (claim: any) => {
     if (!claim) return;
+    setV5x(prev => ({ ...prev, spouse: v5FromClaim(claim) }));
     setSpouseFamilyConsent(!!claim.familyConsent || !!claim.consentRecord);
     if (claim.relation === 'Wife' || claim.relation === 'Husband') setSpouseRelation(claim.relation);
     if (claim.userName) setSpouseName(claim.userName);
@@ -1353,7 +1429,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     if (claim.userConstituency || claim.constituency) setSpouseConstituency(claim.userConstituency || claim.constituency);
     if (claim.postOffice) setSpousePostOffice(claim.postOffice);
     if (claim.pincode) setSpousePincode(claim.pincode);
-    if (claim.joiningDate) setSpouseJoiningDate(claim.joiningDate);
+    if (claim.joiningDate) setSpouseJoiningDate(validJoiningDate(claim.joiningDate) || '');
     if (Array.isArray(claim.categories)) setSpouseCategories(claim.categories);
     if (claim.otherCategory) setSpouseOtherCategory(claim.otherCategory);
     if (claim.categoryDetails) setSpouseCategoryDetails(claim.categoryDetails);
@@ -1385,6 +1461,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
   const populateParentFromClaim = (claim: any) => {
     if (!claim) return;
+    setV5x(prev => ({ ...prev, parent: v5FromClaim(claim) }));
     setParentFamilyConsent(!!claim.familyConsent || !!claim.consentRecord);
     if (claim.relation === 'Mother' || claim.relation === 'Father') setParentRelation(claim.relation);
     if (claim.userName) setParentName(claim.userName);
@@ -1398,7 +1475,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     if (claim.userConstituency || claim.constituency) setParentConstituency(claim.userConstituency || claim.constituency);
     if (claim.postOffice) setParentPostOffice(claim.postOffice);
     if (claim.pincode) setParentPincode(claim.pincode);
-    if (claim.joiningDate) setParentJoiningDate(claim.joiningDate);
+    if (claim.joiningDate) setParentJoiningDate(validJoiningDate(claim.joiningDate) || '');
     if (Array.isArray(claim.categories)) setParentCategories(claim.categories);
     if (claim.otherCategory) setParentOtherCategory(claim.otherCategory);
     if (claim.categoryDetails) setParentCategoryDetails(claim.categoryDetails);
@@ -1430,6 +1507,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
   const populateChildFromClaim = (claim: any) => {
     if (!claim) return;
+    setV5x(prev => ({ ...prev, child: v5FromClaim(claim) }));
     setChildFamilyConsent(!!claim.familyConsent || !!claim.consentRecord);
     if (claim.relation === 'Son' || claim.relation === 'Daughter') setChildRelation(claim.relation);
     if (claim.userName) setChildName(claim.userName);
@@ -1443,7 +1521,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     if (claim.userConstituency || claim.constituency) setChildConstituency(claim.userConstituency || claim.constituency);
     if (claim.postOffice) setChildPostOffice(claim.postOffice);
     if (claim.pincode) setChildPincode(claim.pincode);
-    if (claim.joiningDate) setChildJoiningDate(claim.joiningDate);
+    if (claim.joiningDate) setChildJoiningDate(validJoiningDate(claim.joiningDate) || '');
     if (Array.isArray(claim.categories)) setChildCategories(claim.categories);
     if (claim.otherCategory) setChildOtherCategory(claim.otherCategory);
     if (claim.categoryDetails) setChildCategoryDetails(claim.categoryDetails);
@@ -2203,14 +2281,46 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
   const handleSubmit = async (targetSlot?: 'Self' | 'Spouse' | 'Parent' | 'Child' | 'All') => {
     // v5 consent record (stored on the claim; earlier entries kept in consentHistory)
-    const makeConsentEntry = (ticks: string[], filledBy: string) => ({
-      version: 'v3',
-      acceptedAt: new Date().toISOString(),
-      mobile: String(customerMobile || user?.mobile || '').replace(/\D/g, '').slice(-10),
-      filledBy,
-      ticks,
-      userAgent: typeof navigator !== 'undefined' ? String(navigator.userAgent || '').slice(0, 200) : ''
-    });
+    // v5.1: each tick is stored with its time and the consent text version; old entries in consentHistory are never rewritten.
+    const filledByOf = (k: PersonKey) => {
+      const x = v5x[k];
+      if (x.fbType === 'volunteer') return { type: 'volunteer', name: x.fbName.trim(), phone: normMobile10(x.fbPhone) };
+      return { type: x.fbType || 'self' };
+    };
+    const hardshipsOf = (k: PersonKey) => (k === 'self' ? hardshipStatus : k === 'spouse' ? spouseHardshipStatus : k === 'parent' ? parentHardshipStatus : childHardshipStatus) || [];
+    const healthOn = (k: PersonKey) => hardshipsOf(k).includes('medical') && !!v5x[k].healthConsent;
+    const makeConsentEntry = (k: PersonKey, ticks: string[], filledByRole: string) => {
+      const now = new Date().toISOString();
+      const allTicks = [...ticks, ...NEW_CONSENT_TICK_IDS, ...(healthOn(k) ? [HEALTH_CONSENT.id] : [])];
+      const tickTimes: Record<string, string> = {};
+      allTicks.forEach(id => { tickTimes[id] = v5x[k].tickedAt[id] || now; });
+      return {
+        version: 'v3',
+        consentTextVersion: CONSENT_TEXT_VERSION,
+        acceptedAt: now,
+        mobile: String(customerMobile || user?.mobile || '').replace(/\D/g, '').slice(-10),
+        filledBy: filledByOf(k),
+        filledByRole,
+        ticks: allTicks,
+        tickTimes,
+        healthConsent: healthOn(k),
+        userAgent: typeof navigator !== 'undefined' ? String(navigator.userAgent || '').slice(0, 200) : ''
+      };
+    };
+    /** Extra v5 fields saved on every form (no undefined values: Firestore rejects them). */
+    const v5Fields = (k: PersonKey, firstId: string, currentMobile: string) => {
+      const x = v5x[k];
+      const ids: string[] = [];
+      [firstId, ...x.extraIds].forEach(v => { const t = String(v ?? '').trim(); if (t && !ids.some(i => i.toUpperCase() === t.toUpperCase())) ids.push(t); });
+      return {
+        highrichId: ids[0] || '',
+        highrichIds: ids,
+        oldRegisteredMobile: x.oldSame ? normMobile10(currentMobile) : normMobile10(x.oldMobile),
+        oldMobileSameAsCurrent: !!x.oldSame,
+        healthConsent: healthOn(k),
+        filledBy: filledByOf(k),
+      };
+    };
     const isSpecificSlot = Boolean(targetSlot && targetSlot !== 'All');
     const shouldProcessSelf = isSpecificSlot
       ? targetSlot === 'Self'
@@ -2399,29 +2509,52 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
 
     // 4. Mandatory validation for Child Claim (Name, Mobile, PAN, Declaration)
     if (shouldProcessChild) {
+      const cNo = childSlotFormNo(activeChildSlot), cMl = childSlotMl(activeChildSlot), cEn = childSlotEn(activeChildSlot);
       if (!childRelation) {
         errs['childRelation'] = 'ബന്ധം തിരഞ്ഞെടുക്കുക (മകൻ അല്ലെങ്കിൽ മകൾ)';
-        missing.push({ id: 'field-childRelation', key: 'childRelation', label: '4. മകൻ / മകൾ ബന്ധം (Child Relation)' });
+        missing.push({ id: 'field-childRelation', key: 'childRelation', label: `${cNo}. ${cMl} – ബന്ധം (${cEn} Relation)` });
       }
       if (!childName.trim()) {
-        errs['childName'] = 'മകൻ / മകളുടെ പേര് രേഖപ്പെടുത്തുക (Child Name is required)';
-        missing.push({ id: 'field-childName', key: 'childName', label: '4. മകൻ / മകളുടെ പേര് (Child Name)' });
+        errs['childName'] = `${cMl}-ന്റെ പേര് രേഖപ്പെടുത്തുക (${cEn} Name is required)`;
+        missing.push({ id: 'field-childName', key: 'childName', label: `${cNo}. ${cMl} – പേര് (${cEn} Name)` });
       }
       if (childMobile.trim().replace(/\D/g, '').length < 10) {
-        errs['childMobile'] = 'മകൻ / മകളുടെ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക';
-        missing.push({ id: 'field-childMobile', key: 'childMobile', label: '4. മകൻ / മകളുടെ മൊബൈൽ നമ്പർ (Child Mobile)' });
+        errs['childMobile'] = `${cMl}-ന്റെ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക (${cEn} 10-digit mobile)`;
+        missing.push({ id: 'field-childMobile', key: 'childMobile', label: `${cNo}. ${cMl} – മൊബൈൽ നമ്പർ (${cEn} Mobile)` });
       }
       if (!isValidPan(childPan)) {
-        errs['childPan'] = 'മകൻ / മകളുടെ ശരിയായ പാൻ കാർഡ് നമ്പർ നൽകുക (ഫോർമാറ്റ്: ABCDE1234F)';
-        missing.push({ id: 'field-childPan', key: 'childPan', label: '4. മകൻ / മകളുടെ പാൻ കാർഡ് നമ്പർ (Child PAN)' });
+        errs['childPan'] = `${cMl}-ന്റെ ശരിയായ പാൻ കാർഡ് നമ്പർ നൽകുക (ഫോർമാറ്റ്: ABCDE1234F)`;
+        missing.push({ id: 'field-childPan', key: 'childPan', label: `${cNo}. ${cMl} – പാൻ കാർഡ് നമ്പർ (${cEn} PAN)` });
       }
       if (!childConsentLegal) {
-        errs['childConsentLegal'] = 'മകൻ / മകളുടെ സാക്ഷ്യപത്രം ടിക്ക് ചെയ്ത് സ്ഥിരീകരിക്കുക';
-        missing.push({ id: 'field-childConsentLegal', key: 'childConsentLegal', label: '4. സാക്ഷ്യപത്രം സ്ഥിരീകരണം (Child Declaration)' });
+        errs['childConsentLegal'] = `${cMl}-ന്റെ സാക്ഷ്യപത്രം ടിക്ക് ചെയ്ത് സ്ഥിരീകരിക്കുക`;
+        missing.push({ id: 'field-childConsentLegal', key: 'childConsentLegal', label: `${cNo}. ${cMl} – സാക്ഷ്യപത്രം സ്ഥിരീകരണം (${cEn} Declaration)` });
       }
       if (!childFamilyConsent) {
         errs['childFamilyConsent'] = 'കുടുംബാംഗത്തിന്റെ സമ്മതം ടിക്ക് ചെയ്യുക (Family member consent is required)';
-        missing.push({ id: 'field-childFamilyConsent', key: 'childFamilyConsent', label: `${childSlotFormNo(activeChildSlot)}. കുടുംബാംഗത്തിന്റെ സമ്മതം (Child consent)` });
+        missing.push({ id: 'field-childFamilyConsent', key: 'childFamilyConsent', label: `${cNo}. ${cMl} – കുടുംബാംഗത്തിന്റെ സമ്മതം (${cEn} consent)` });
+      }
+    }
+
+    // v5 phase 2: old mobile (optional, 10 digits), filled by, consent ticks (2)-(4), health consent when medical is ticked
+    {
+      const people: Array<[boolean, PersonKey, string, string[]]> = [
+        [shouldProcessSelf, 'self', '1. സ്വന്തം (Self)', hardshipStatus],
+        [shouldProcessSpouse, 'spouse', '2. ഭാര്യ / ഭർത്താവ് (Spouse)', spouseHardshipStatus],
+        [shouldProcessParent, 'parent', '3. മാതാവ് / പിതാവ് (Parent)', parentHardshipStatus],
+        [shouldProcessChild, 'child', `${childSlotFormNo(activeChildSlot)}. ${childSlotMl(activeChildSlot)} (${childSlotEn(activeChildSlot)})`, childHardshipStatus],
+      ];
+      for (const [on, k, who, hards] of people) {
+        if (!on) continue;
+        const x = v5x[k];
+        const add = (key: string, err: string, label: string) => { errs[key] = err; missing.push({ id: `field-${key}`, key, label: `${who} – ${label}` }); };
+        if (!x.oldSame && x.oldMobile.trim() && !normMobile10(x.oldMobile)) add(`${k}OldMobile`, 'പഴയ മൊബൈൽ നമ്പർ 10 അക്കം ആയിരിക്കണം (Old mobile must be 10 digits)', 'പഴയ മൊബൈൽ (Old mobile)');
+        if (!x.fbType) add(`${k}FilledBy`, 'ആരാണ് ഫോം പൂരിപ്പിക്കുന്നത് എന്ന് തിരഞ്ഞെടുക്കുക (Select who filled this form)', 'പൂരിപ്പിച്ചത് (Filled by)');
+        else if (x.fbType === 'volunteer' && (!x.fbName.trim() || !normMobile10(x.fbPhone))) add(`${k}FilledBy`, 'Volunteer-ന്റെ പേരും 10 അക്ക ഫോൺ നമ്പറും നൽകുക (Volunteer name and 10-digit phone required)', 'Volunteer വിവരം (Volunteer details)');
+        if (!x.cUse) add(`${k}ConsentUse`, 'ഈ സമ്മതം ടിക്ക് ചെയ്യുക (Consent required)', 'സമ്മതം 2 (Consent 2)');
+        if (!x.cNoAssurance) add(`${k}ConsentNoAssurance`, 'ഈ സമ്മതം ടിക്ക് ചെയ്യുക (Consent required)', 'സമ്മതം 3 (Consent 3)');
+        if (!x.cAuthorise) add(`${k}ConsentAuthorise`, 'ഈ സമ്മതം ടിക്ക് ചെയ്യുക (Consent required)', 'സമ്മതം 4 (Consent 4)');
+        if ((hards || []).includes('medical') && !x.healthConsent) add(`${k}HealthConsent`, 'ആരോഗ്യ വിവര സമ്മതം ടിക്ക് ചെയ്യുക (Health information consent required)', 'ആരോഗ്യ വിവര സമ്മതം (Health consent)');
       }
     }
 
@@ -2688,8 +2821,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           updatedAt: new Date().toISOString()
         };
         const selfDocRef = selfClaim?.id ? doc(db, 'claims', selfClaim.id) : doc(collection(db, 'claims'));
-        const selfConsent = makeConsentEntry(['declaration_true_correct'], 'self');
-        const selfStored = { ...newSelfClaim, form_version: 'v5', consentRecord: selfConsent };
+        const selfConsent = makeConsentEntry('self', ['declaration_true_correct'], 'self');
+        const selfStored = { ...newSelfClaim, ...v5Fields('self', selfHighrichId, customerMobile || user.mobile || ''), form_version: 'v5', consentRecord: selfConsent };
         // consentHistory is append-only (arrayUnion never removes earlier entries)
         batch.set(selfDocRef, { ...selfStored, consentHistory: arrayUnion(selfConsent) }, { merge: true });
         newlySavedClaimDocs.push({ ...selfStored, id: selfDocRef.id });
@@ -2779,8 +2912,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           updatedAt: new Date().toISOString()
         };
         const spouseDocRef = spouseClaim?.id ? doc(db, 'claims', spouseClaim.id) : doc(collection(db, 'claims'));
-        const spouseConsent = makeConsentEntry(['declaration_true_correct', 'family_member_informed_and_consented'], 'main member for family member');
-        const spouseStored = { ...newSpouseClaim, form_version: 'v5', consentRecord: spouseConsent, familyConsent: !!spouseFamilyConsent };
+        const spouseConsent = makeConsentEntry('spouse', ['declaration_true_correct', 'family_member_informed_and_consented'], 'main member for family member');
+        const spouseStored = { ...newSpouseClaim, ...v5Fields('spouse', spouseHighrichId, ownSpouseMob), form_version: 'v5', consentRecord: spouseConsent, familyConsent: !!spouseFamilyConsent };
         // consentHistory is append-only (arrayUnion never removes earlier entries)
         batch.set(spouseDocRef, { ...spouseStored, consentHistory: arrayUnion(spouseConsent) }, { merge: true });
         newlySavedClaimDocs.push({ ...spouseStored, id: spouseDocRef.id });
@@ -2870,8 +3003,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           updatedAt: new Date().toISOString()
         };
         const parentDocRef = parentClaim?.id ? doc(db, 'claims', parentClaim.id) : doc(collection(db, 'claims'));
-        const parentConsent = makeConsentEntry(['declaration_true_correct', 'family_member_informed_and_consented'], 'main member for family member');
-        const parentStored = { ...newParentClaim, form_version: 'v5', consentRecord: parentConsent, familyConsent: !!parentFamilyConsent };
+        const parentConsent = makeConsentEntry('parent', ['declaration_true_correct', 'family_member_informed_and_consented'], 'main member for family member');
+        const parentStored = { ...newParentClaim, ...v5Fields('parent', parentHighrichId, ownParentMob), form_version: 'v5', consentRecord: parentConsent, familyConsent: !!parentFamilyConsent };
         // consentHistory is append-only (arrayUnion never removes earlier entries)
         batch.set(parentDocRef, { ...parentStored, consentHistory: arrayUnion(parentConsent) }, { merge: true });
         newlySavedClaimDocs.push({ ...parentStored, id: parentDocRef.id });
@@ -2961,8 +3094,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           updatedAt: new Date().toISOString()
         };
         const childDocRef = childClaim?.id ? doc(db, 'claims', childClaim.id) : doc(collection(db, 'claims'));
-        const childConsent = makeConsentEntry(['declaration_true_correct', 'family_member_informed_and_consented'], 'main member for family member');
-        const childStored = { ...newChildClaim, form_version: 'v5', consentRecord: childConsent, familyConsent: !!childFamilyConsent };
+        const childConsent = makeConsentEntry('child', ['declaration_true_correct', 'family_member_informed_and_consented'], 'main member for family member');
+        const childStored = { ...newChildClaim, ...v5Fields('child', childHighrichId, ownChildMob), form_version: 'v5', consentRecord: childConsent, familyConsent: !!childFamilyConsent };
         // consentHistory is append-only (arrayUnion never removes earlier entries)
         batch.set(childDocRef, { ...childStored, consentHistory: arrayUnion(childConsent) }, { merge: true });
         newlySavedClaimDocs.push({ ...childStored, id: childDocRef.id });
@@ -3049,7 +3182,136 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     }
   };
 
+  // ---- v5 phase 2 render helpers ----
+  const currentMobileOf = (k: PersonKey) => (k === 'self' ? (customerMobile || user?.mobile || '') : k === 'spouse' ? spouseMobile : k === 'parent' ? parentMobile : childMobile);
+  /** Negative member balance is shown as "No balance" (display only; the stored figure is unchanged). */
+  const balanceText = (n: any) => ((Number(n) || 0) < 0 ? 'ബാക്കി ഇല്ല (No balance)' : fmtNum(n));
+  const balanceRs = (n: any) => ((Number(n) || 0) < 0 ? 'ബാക്കി ഇല്ല (No balance)' : `₹${fmtNum(n)}`);
+
+  const renderAmountNotice = () => (
+    <div className="p-2 sm:p-3 rounded-lg sm:rounded-2xl bg-sky-50 border border-sky-200 text-sky-950 text-[10.5px] sm:text-xs font-bold leading-relaxed flex items-start gap-1.5 sm:gap-2.5">
+      <span className="text-sm shrink-0">ℹ️</span>
+      <div className="space-y-0.5 min-w-0">
+        <p>{t('This is an approximate figure; company staff will verify against records.', 'ഇത് ഏകദേശ കണക്കാണ്. കമ്പനി ജീവനക്കാർ രേഖകളുമായി ഒത്തുനോക്കി ശരിയായ തുക രേഖപ്പെടുത്തും.')}</p>
+        <p className="font-semibold text-sky-800">{t('Amount Received: including bank receipts and purchases via coupon/redeem', 'ലഭിച്ച തുക: bank-ൽ ലഭിച്ചതും coupon/redeem വഴി സാധനം വാങ്ങിയതും ഉൾപ്പെടെ')}</p>
+      </div>
+    </div>
+  );
+
+  // One ID only, and only if remembered (mother ID or any one ID). Members without
+  // records can leave it blank — PAN and mobile are enough for the company to search.
+  const renderExtraIds = (_k: PersonKey) => (
+    <p className="mt-1.5 text-[11px] font-bold text-slate-600 leading-snug">
+      {t('Only if you remember: mother ID or any one ID. Otherwise leave blank — PAN and mobile are enough.',
+         'ഓർമ്മയുണ്ടെങ്കിൽ മാത്രം: മദർ ഐഡി അല്ലെങ്കിൽ ഏതെങ്കിലും ഒരു ഐഡി. ഇല്ലെങ്കിൽ ഒഴിവാക്കാം — പാൻ കാർഡും മൊബൈൽ നമ്പറും മതി.')}
+    </p>
+  );
+
+  const renderOldMobileField = (k: PersonKey) => {
+    const x = v5x[k];
+    const key = `${k}OldMobile`;
+    return (
+      <FormFieldBox
+        id={`field-${key}`}
+        label={tLabel('Old mobile registered with company', 'കമ്പനിയിൽ രജിസ്റ്റർ ചെയ്ത പഴയ മൊബൈൽ (Old mobile registered with company)')}
+        icon="📞"
+        theme="slate"
+        optional
+        error={validationErrors[key]}
+      >
+        <Input
+          value={x.oldSame ? currentMobileOf(k) : x.oldMobile}
+          disabled={x.oldSame}
+          onChange={(e) => { setX(k, { oldMobile: e.target.value.replace(/[^\d+\-\s]/g, '').slice(0, 16) }); clearFieldError(key); }}
+          placeholder={tPlaceholder('10-digit mobile (if different)', '10 അക്ക മൊബൈൽ (വ്യത്യസ്തമെങ്കിൽ)')}
+          type="tel"
+          className="h-10 border border-slate-300 rounded-xl font-bold bg-white text-xs sm:text-sm text-slate-900 font-mono shadow-2xs disabled:bg-slate-100"
+        />
+        <label className="mt-1.5 flex items-center gap-2 text-[11px] font-bold text-slate-700 cursor-pointer select-none">
+          <Checkbox checked={x.oldSame} onCheckedChange={(v) => { setX(k, { oldSame: !!v }); clearFieldError(key); }} className="w-4 h-4 rounded" />
+          <span>ഇപ്പോഴത്തേത് തന്നെ (Same as current)</span>
+        </label>
+      </FormFieldBox>
+    );
+  };
+
+  const toggleV5Tick = (k: PersonKey, field: 'cUse' | 'cNoAssurance' | 'cAuthorise' | 'healthConsent', tickId: string, errKey: string) => {
+    const on = !v5x[k][field];
+    setV5x(prev => ({ ...prev, [k]: { ...prev[k], [field]: on, tickedAt: { ...prev[k].tickedAt, [tickId]: on ? new Date().toISOString() : '' } } }));
+    clearFieldError(errKey);
+  };
+  const renderV5Tick = (errKey: string, checked: boolean, onToggle: () => void, ml: string, en: string) => (
+    <>
+      <div
+        id={`field-${errKey}`}
+        onClick={onToggle}
+        className={`p-2.5 sm:p-4 rounded-lg sm:rounded-2xl border sm:border-2 transition-all cursor-pointer flex items-start gap-2 sm:gap-3.5 select-none ${
+          checked ? 'border-emerald-500 bg-emerald-50/50 shadow-xs' : validationErrors[errKey] ? 'border-rose-500 bg-rose-50/40 ring-1 ring-rose-400' : 'border-rose-400 bg-rose-50/20 shadow-xs hover:border-rose-500'
+        }`}
+      >
+        <Checkbox
+          checked={checked}
+          onCheckedChange={() => {}}
+          className={`w-4 h-4 sm:w-5 sm:h-5 mt-0.5 shrink-0 pointer-events-none rounded-md ${checked ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-rose-400 bg-white'}`}
+        />
+        <div className="flex-1 space-y-0.5">
+          <Label className={`text-[10.5px] sm:text-xs md:text-sm font-extrabold cursor-pointer leading-snug sm:leading-relaxed block ${checked ? 'text-emerald-950' : 'text-rose-950 font-black'}`}>
+            {formLang === 'english' ? en : ml} *
+          </Label>
+          {formLang === 'bilingual' && <p className="text-[9.5px] sm:text-[11px] font-semibold text-slate-500 leading-snug">{en}</p>}
+        </div>
+      </div>
+      {validationErrors[errKey] && <p className="text-xs font-bold text-rose-600 px-1">{validationErrors[errKey]}</p>}
+    </>
+  );
+
+  const renderFilledBy = (k: PersonKey) => {
+    const x = v5x[k];
+    const key = `${k}FilledBy`;
+    const opts: Array<[V5Extra['fbType'], string]> = [['self', 'സ്വയം (Self)'], ['family', 'കുടുംബാംഗം (Family member)'], ['volunteer', 'HCRS volunteer']];
+    return (
+      <div id={`field-${key}`} className={`p-2.5 sm:p-4 rounded-lg sm:rounded-2xl border sm:border-2 space-y-2 ${validationErrors[key] ? 'border-rose-500 bg-rose-50/40' : x.fbType ? 'border-emerald-300 bg-white' : 'border-amber-300 bg-amber-50/30'}`}>
+        <p className="text-[10.5px] sm:text-xs font-black text-slate-800">ഫോം പൂരിപ്പിച്ചത് (Filled by) *</p>
+        <div className="flex flex-wrap gap-1.5 sm:gap-2" role="radiogroup">
+          {opts.map(([v, l]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={x.fbType === v}
+              onClick={() => { setX(k, { fbType: v }); clearFieldError(key); }}
+              className={`px-3 py-1.5 rounded-xl border text-[11px] sm:text-xs font-black flex items-center gap-1.5 ${x.fbType === v ? 'border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500' : 'border-slate-300 bg-white text-slate-700'}`}
+            >
+              <span className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${x.fbType === v ? 'border-emerald-700' : 'border-slate-300'}`}>{x.fbType === v && <span className="w-1.5 h-1.5 rounded-full bg-emerald-700" />}</span>
+              {l}
+            </button>
+          ))}
+        </div>
+        {x.fbType === 'volunteer' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Input
+              value={x.fbName}
+              onChange={(e) => { setX(k, { fbName: e.target.value }); clearFieldError(key); }}
+              placeholder={tPlaceholder('Volunteer name', 'Volunteer-ന്റെ പേര്')}
+              className="h-10 border border-slate-300 rounded-xl font-bold bg-white text-xs sm:text-sm text-slate-900 shadow-2xs"
+            />
+            <Input
+              value={x.fbPhone}
+              onChange={(e) => { setX(k, { fbPhone: e.target.value.replace(/[^\d+\-\s]/g, '').slice(0, 16) }); clearFieldError(key); }}
+              placeholder={tPlaceholder('Volunteer 10-digit phone', 'Volunteer-ന്റെ 10 അക്ക ഫോൺ')}
+              type="tel"
+              className="h-10 border border-slate-300 rounded-xl font-bold bg-white text-xs sm:text-sm text-slate-900 font-mono shadow-2xs"
+            />
+          </div>
+        )}
+        {validationErrors[key] && <p className="text-xs font-bold text-rose-600 px-1">{validationErrors[key]}</p>}
+      </div>
+    );
+  };
+
   const renderFutureAndConditionsBlock = (formIdSuffix: string = 'self') => {
+    const k: PersonKey = (['self', 'spouse', 'parent', 'child'].includes(formIdSuffix) ? formIdSuffix : 'self') as PersonKey;
+    const vx = v5x[k];
     let personTitle = 'അപേക്ഷകൻ (Primary Member)';
     let personName = selfName || customerName || user.name || '';
     let curPref = futurePreference;
@@ -3211,6 +3473,11 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
             </div>
 
+            <div className="p-2 sm:p-3 rounded-lg sm:rounded-2xl bg-white border border-amber-300 text-slate-800 text-[10.5px] sm:text-xs font-bold leading-relaxed">
+              ഇത് താൽപ്പര്യം അറിയാൻ മാത്രം. ഏതെങ്കിലും തുകയോ ഭാഗമോ നൽകുമെന്ന് HCRS വാഗ്ദാനം ചെയ്യുന്നില്ല. തുക നൽകുന്നത് കമ്പനിയുടെയും ബന്ധപ്പെട്ട അധികാരികളുടെയും തീരുമാനത്തിന് വിധേയം.
+              {formLang !== 'malayalam' && <span className="block font-semibold text-slate-500 mt-0.5">(For knowing your preference only. HCRS does not promise any amount or part. Any amount is subject to the decision of the company and the concerned authorities.)</span>}
+            </div>
+
             {/* Question B: Current Situation / Hardship */}
             <div className="space-y-1.5 sm:space-y-2.5 pt-2 border-t border-amber-200">
               <div className="space-y-0.5">
@@ -3298,6 +3565,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   );
                 })}
               </div>
+              {curHardships.includes('medical') && renderV5Tick(`${k}HealthConsent`, vx.healthConsent, () => toggleV5Tick(k, 'healthConsent', HEALTH_CONSENT.id, `${k}HealthConsent`), HEALTH_CONSENT.ml, HEALTH_CONSENT.en)}
             </div>
           </CardContent>
         </Card>
@@ -3423,6 +3691,12 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             {famConsentKey && validationErrors[famConsentKey] && (
               <p className="text-xs font-bold text-rose-600 px-1">{validationErrors[famConsentKey]}</p>
             )}
+
+            {/* v5.1 consent ticks (2)–(4): required for new submissions and edits; each saved with its time and text version */}
+            {renderV5Tick(`${k}ConsentUse`, vx.cUse, () => toggleV5Tick(k, 'cUse', CONSENT_TICKS.use.id, `${k}ConsentUse`), `(2) ${CONSENT_TICKS.use.ml}`, `(2) ${CONSENT_TICKS.use.en}`)}
+            {renderV5Tick(`${k}ConsentNoAssurance`, vx.cNoAssurance, () => toggleV5Tick(k, 'cNoAssurance', CONSENT_TICKS.noAssurance.id, `${k}ConsentNoAssurance`), `(3) ${CONSENT_TICKS.noAssurance.ml}`, `(3) ${CONSENT_TICKS.noAssurance.en}`)}
+            {renderV5Tick(`${k}ConsentAuthorise`, vx.cAuthorise, () => toggleV5Tick(k, 'cAuthorise', CONSENT_TICKS.authorise.id, `${k}ConsentAuthorise`), `(4) ${CONSENT_TICKS.authorise.ml}`, `(4) ${CONSENT_TICKS.authorise.en}`)}
+            {renderFilledBy(k)}
 
             {/* Auto-filled Place & Date Information Cards (Read-only) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 pt-1 sm:pt-2">
@@ -3629,14 +3903,14 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             </div>
 
             <div className="flex items-center justify-between sm:justify-end gap-2 text-xs font-bold text-slate-600 shrink-0">
-              <span>ആകെ റീഫണ്ട് വിഹിതം:</span>
+              <span>ആകെ ബാക്കി തുക (അംഗം രേഖപ്പെടുത്തിയത്):</span>
               <span className="font-mono font-black text-[#003366]">
                 ₹{submittedClaims.reduce((s, c) => s + (Number(c.totalPending) || 0), 0).toLocaleString('en-IN')}
               </span>
               {submittedClaims.some((c: any) => c.companyVerification) && (
                 <>
                   <span className="hidden sm:inline text-slate-300">|</span>
-                  <span>കമ്പനി പരിശോധിച്ച ബാലൻസ്:</span>
+                  <span>കമ്പനി രേഖ പ്രകാരം ബാക്കി:</span>
                   <span className="font-mono font-black text-emerald-700">
                     ₹{submittedClaims.reduce((s, c: any) => s + (Number(c.companyVerification?.finalNetBalance) || 0), 0).toLocaleString('en-IN')}
                   </span>
@@ -3655,7 +3929,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   ? getCourtComboHtml(combinedUserForPrint, claimsForStatement)
                   : getSingleCourtClaimHtml(combinedUserForPrint, claimsForStatement[selectedStatementIdx], selectedStatementIdx + 1, claimsForStatement.length)
               }
-              title="Consignment Advance Court Statement"
+              title="Member Statement"
               className="w-full h-full min-h-[520px] sm:min-h-[750px] md:min-h-[850px] border-0 bg-white block"
             />
           </div>
@@ -3663,7 +3937,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           {/* Bottom Footer with Back to Dashboard */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 pb-8 w-full">
             <p className="text-xs text-slate-600 font-bold text-center sm:text-left">
-              ✓ ഈ രേഖയാണ് കമ്പനിയിലേക്ക് / കോടതിയിലേക്ക് സമർപ്പിക്കപ്പെടേണ്ട ഉപഭോക്താവിന്റെ ഔദ്യോഗിക ക്ലെയിം സെറ്റിൽമെന്റ് ഫോം.
+              ✓ ഇത് HCRS തയ്യാറാക്കുന്ന അംഗത്തിന്റെ സ്റ്റേറ്റ്മെന്റ് ആണ്. ഇപ്പോൾ പണം ലഭിക്കാനുള്ളതല്ല; കേസിന്റെ ഗതിയും തീർപ്പും അനുസരിച്ച് ഏത് ഘട്ടത്തിലും തെളിവായി ഉപയോഗിക്കാനുള്ള രേഖയാണ്.
             </p>
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <Button
@@ -4139,7 +4413,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 text-xs w-full min-w-0">
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Highrich ID', 'ഹൈറിച്ച് ഐഡി')}</span>
-                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(selfClaim?.highrichId)}</span>
+                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(claimHighrichIdsText(selfClaim))}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Mobile Number', 'മൊബൈൽ നമ്പർ')}</span>
@@ -4147,7 +4421,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
-                <span className="font-black text-emerald-700">₹{fmtNum(selfClaim?.totalPending || selfTotalPending)}</span>
+                <span className="font-black text-emerald-700">{balanceRs(selfClaim?.totalPending || selfTotalPending)}</span>
               </div>
             </div>
             <CompanyVerifiedBlock claim={selfClaim} />
@@ -4287,7 +4561,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       placeholder={tPlaceholder('Enter Customer ID if known', 'കസ്റ്റമർ ഐഡി നൽകുക')}
                       className="h-10 border border-slate-300 rounded-xl font-bold bg-white focus:bg-white focus:border-purple-600 text-xs sm:text-sm text-slate-900 shadow-2xs"
                     />
+                    {renderExtraIds('self')}
                   </FormFieldBox>
+
+                  {renderOldMobileField('self')}
 
                   {/* PAN Card Column */}
                   <FormFieldBox 
@@ -4313,7 +4590,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   {/* Joining Date Column */}
                   <FormFieldBox 
                     id="field-customerJoiningDate"
-                    label={tLabel('Joining Date', 'കമ്പനിയിൽ ചേർന്ന തീയതി (Joining Date)')}
+                    label={tLabel('Joining Date (only if you remember)', 'കമ്പനിയിൽ ചേർന്ന തീയതി – ഓർമ്മയുണ്ടെങ്കിൽ മാത്രം (Joining Date)')}
                     icon="📅"
                     theme="blue"
                     optional
@@ -4338,6 +4615,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     required
                     error={validationErrors['customerDistrict']}
                   >
+                    {profileLoc.districtLocked ? (
+                      <ProfileLockedValue value={districtLabel(profileLoc.district)} />
+                    ) : (
+                    <>
                     <DistrictSelect
                       value={customerDistrict}
                       invalid={!!validationErrors['customerDistrict']}
@@ -4348,6 +4629,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         if (v !== prevD && !constituenciesFor(v).includes(normalizeConstituency(customerConstituency, v))) handleCustomerConstituencyChange('');
                       }}
                     />
+                    </>
+                    )}
                   </FormFieldBox>
 
                   {/* Assembly Constituency Column */}
@@ -4359,6 +4642,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     required
                     error={validationErrors['customerConstituency']}
                   >
+                    {profileLoc.constituencyLocked ? (
+                      <ProfileLockedValue value={profileLoc.constituency} />
+                    ) : (
+                    <>
                     <ConstituencySelect
                       district={customerDistrict}
                       value={customerConstituency}
@@ -4368,6 +4655,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         clearFieldError('customerConstituency');
                       }}
                     />
+                    </>
+                    )}
                   </FormFieldBox>
 
                   {/* Post Office Column */}
@@ -4379,6 +4668,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     required
                     error={validationErrors['customerPostOffice']}
                   >
+                    {profileLoc.postOfficeLocked ? (
+                      <ProfileLockedValue value={profileLoc.postOffice} />
+                    ) : (
+                    <>
                     <Input 
                       value={customerPostOffice} 
                       onChange={(e) => {
@@ -4388,6 +4681,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       placeholder={tPlaceholder('Post Office', 'പോസ്റ്റ് ഓഫീസ്')}
                       className={`h-10 border ${validationErrors['customerPostOffice'] ? 'border-rose-500 bg-rose-50/50' : 'border-slate-300'} rounded-xl font-bold bg-white focus:bg-white focus:border-slate-700 text-xs sm:text-sm text-slate-900 shadow-2xs`}
                     />
+                    </>
+                    )}
                   </FormFieldBox>
 
                   {/* PIN Code Column */}
@@ -4399,6 +4694,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     required
                     error={validationErrors['customerPincode']}
                   >
+                    {profileLoc.pincodeLocked ? (
+                      <ProfileLockedValue value={profileLoc.pincode} />
+                    ) : (
+                    <>
                     <Input 
                       value={customerPincode} 
                       onChange={(e) => {
@@ -4409,6 +4708,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       maxLength={6}
                       className={`h-10 border ${validationErrors['customerPincode'] ? 'border-rose-500 bg-rose-50/50' : 'border-slate-300'} rounded-xl font-bold bg-white focus:bg-white focus:border-slate-700 text-xs sm:text-sm text-slate-900 font-mono shadow-2xs`}
                     />
+                    </>
+                    )}
                   </FormFieldBox>
 
                   {/* Full Address Column */}
@@ -4421,6 +4722,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     error={validationErrors['customerAddress']}
                     className="md:col-span-2"
                   >
+                    {profileLoc.addressLocked ? (
+                      <ProfileLockedValue value={profileLoc.address} />
+                    ) : (
+                    <>
                     <Input 
                       value={customerAddress} 
                       onChange={(e) => {
@@ -4430,6 +4735,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       placeholder={tPlaceholder('House Name, Street, Locality', 'വീട്ടുപേര്, സ്ഥലം, ലൊക്കാലിറ്റി')}
                       className={`h-10 border ${validationErrors['customerAddress'] ? 'border-rose-500 bg-rose-50/50' : 'border-slate-300'} rounded-xl font-bold bg-white focus:bg-white focus:border-indigo-600 text-xs sm:text-sm text-slate-900 shadow-2xs`}
                     />
+                    </>
+                    )}
                   </FormFieldBox>
                 </div>
               </CardContent>
@@ -4453,6 +4760,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     </div>
                   </div>
                 </div>
+
+                {renderAmountNotice()}
 
                 {/* Sub-breakup Selector */}
                 <div className="bg-slate-50/70 sm:bg-slate-50/90 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-slate-200 sm:border-2 sm:border-slate-300/80 flex items-center gap-2.5 sm:gap-3 shadow-2xs sm:shadow-xs">
@@ -4502,6 +4811,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                             className="pl-8 h-10 bg-white border border-slate-300 focus:border-emerald-600 rounded-xl font-black text-sm text-slate-900 shadow-2xs"
                           />
                         </div>
+                        <p className="text-[10px] font-semibold text-slate-500 mt-1 leading-snug">{t('Including bank receipts and purchases via coupon/redeem', 'bank-ൽ ലഭിച്ചതും coupon/redeem വഴി സാധനം വാങ്ങിയതും ഉൾപ്പെടെ')}</p>
                       </FormFieldBox>
                       <FormFieldBox 
                         label={tLabel('Balance as stated by member (Auto)', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി (ഓട്ടോമാറ്റിക്)')}
@@ -4513,7 +4823,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                           <Input 
                             type="text"
                             readOnly
-                            value={fmtNum(selfTotalPending)}
+                            value={balanceText(selfTotalPending)}
                             className="pl-8 h-10 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                           />
                         </div>
@@ -4605,7 +4915,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 {/* Amount mini-badge */}
                 <div className="bg-slate-900 text-white rounded-xl sm:rounded-2xl p-3 sm:p-3.5 flex justify-between items-center text-xs font-bold shadow-sm">
                   <span className="text-slate-300 text-[11px] sm:text-xs font-bold">{t('Balance as stated by member:', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി:')}</span>
-                  <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">₹{selfTotalPending.toLocaleString('en-IN')}</span>
+                  <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">{balanceRs(selfTotalPending)}</span>
                 </div>
               </CardContent>
             </Card>
@@ -4732,7 +5042,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 text-xs w-full min-w-0">
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Highrich ID', 'ഹൈറിച്ച് ഐഡി')}</span>
-                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(spouseClaim?.highrichId)}</span>
+                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(claimHighrichIdsText(spouseClaim))}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Mobile Number', 'മൊബൈൽ നമ്പർ')}</span>
@@ -4740,7 +5050,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
-                <span className="font-black text-emerald-700">₹{fmtNum(spouseClaim?.totalPending || spouseTotalPending)}</span>
+                <span className="font-black text-emerald-700">{balanceRs(spouseClaim?.totalPending || spouseTotalPending)}</span>
               </div>
             </div>
             <CompanyVerifiedBlock claim={spouseClaim} />
@@ -4958,10 +5268,13 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       placeholder={tPlaceholder('Enter Customer ID if known', 'കസ്റ്റമർ ഐഡി അറിയാമെങ്കിൽ നൽകുക')}
                       className="h-11 border-2 border-slate-200 rounded-xl font-bold bg-white text-xs sm:text-sm text-slate-900 shadow-xs focus:border-slate-400"
                     />
+                    {renderExtraIds('spouse')}
                   </FormFieldBox>
 
+                  {renderOldMobileField('spouse')}
+
                   <FormFieldBox
-                    label={tLabel('Joining Date', 'കമ്പനിയിൽ ചേർന്ന തീയതി (Joining Date)')}
+                    label={tLabel('Joining Date (only if you remember)', 'കമ്പനിയിൽ ചേർന്ന തീയതി – ഓർമ്മയുണ്ടെങ്കിൽ മാത്രം (Joining Date)')}
                     icon="📅"
                     badge={t('Optional', 'ഓപ്ഷണൽ')}
                     badgeType="optional"
@@ -5083,6 +5396,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   </div>
                 </div>
 
+                {renderAmountNotice()}
+
                 {/* Sub-breakup Selector */}
                 <div className="bg-amber-50/70 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-amber-200 sm:border-2 flex items-center gap-2.5 sm:gap-3 shadow-2xs sm:shadow-xs">
                    <Checkbox 
@@ -5135,6 +5450,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-white border border-emerald-200 sm:border-2 rounded-xl font-black text-sm text-slate-900 shadow-2xs focus:border-emerald-500"
                         />
                       </div>
+                        <p className="text-[10px] font-semibold text-slate-500 mt-1 leading-snug">{t('Including bank receipts and purchases via coupon/redeem', 'bank-ൽ ലഭിച്ചതും coupon/redeem വഴി സാധനം വാങ്ങിയതും ഉൾപ്പെടെ')}</p>
                     </FormFieldBox>
 
                     <FormFieldBox
@@ -5149,7 +5465,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Input 
                           type="text"
                           readOnly
-                          value={fmtNum(spouseTotalPending)}
+                          value={balanceText(spouseTotalPending)}
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                         />
                       </div>
@@ -5245,7 +5561,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 {/* Amount mini-badge */}
                 <div className="bg-slate-900 text-white rounded-xl sm:rounded-2xl p-3 sm:p-4 flex justify-between items-center text-xs font-bold shadow-md">
                   <span className="text-slate-300 text-[10.5px] sm:text-xs font-black uppercase tracking-wide">{t('Spouse Balance as stated:', 'ഭാര്യ / ഭർത്താവിന്റെ അംഗം രേഖപ്പെടുത്തിയ ബാക്കി:')}</span>
-                  <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">₹{spouseTotalPending.toLocaleString('en-IN')}</span>
+                  <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">{balanceRs(spouseTotalPending)}</span>
                 </div>
 
                 {/* FUTURE PREFERENCE, HARDSHIPS & CONDITIONS/DECLARATION (INSIDE GOLD BOX) */}
@@ -5352,7 +5668,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 text-xs w-full min-w-0">
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Highrich ID', 'ഹൈറിച്ച് ഐഡി')}</span>
-                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(parentClaim?.highrichId)}</span>
+                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(claimHighrichIdsText(parentClaim))}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Mobile Number', 'മൊബൈൽ നമ്പർ')}</span>
@@ -5360,7 +5676,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
-                <span className="font-black text-emerald-700">₹{fmtNum(parentClaim?.totalPending || parentTotalPending)}</span>
+                <span className="font-black text-emerald-700">{balanceRs(parentClaim?.totalPending || parentTotalPending)}</span>
               </div>
             </div>
             <CompanyVerifiedBlock claim={parentClaim} />
@@ -5578,10 +5894,13 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       placeholder={tPlaceholder('Enter Customer ID if known', 'കസ്റ്റമർ ഐഡി അറിയാമെങ്കിൽ നൽകുക')}
                       className="h-11 border-2 border-slate-200 rounded-xl font-bold bg-white text-xs sm:text-sm text-slate-900 shadow-xs focus:border-slate-400"
                     />
+                    {renderExtraIds('parent')}
                   </FormFieldBox>
 
+                  {renderOldMobileField('parent')}
+
                   <FormFieldBox
-                    label={tLabel('Joining Date', 'കമ്പനിയിൽ ചേർന്ന തീയതി (Joining Date)')}
+                    label={tLabel('Joining Date (only if you remember)', 'കമ്പനിയിൽ ചേർന്ന തീയതി – ഓർമ്മയുണ്ടെങ്കിൽ മാത്രം (Joining Date)')}
                     icon="📅"
                     badge={t('Optional', 'ഓപ്ഷണൽ')}
                     badgeType="optional"
@@ -5703,6 +6022,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   </div>
                 </div>
 
+                {renderAmountNotice()}
+
                 {/* Sub-breakup Selector */}
                 <div className="bg-amber-50/70 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-amber-200 sm:border-2 flex items-center gap-2.5 sm:gap-3 shadow-2xs sm:shadow-xs">
                    <Checkbox 
@@ -5755,6 +6076,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-white border border-emerald-200 sm:border-2 rounded-xl font-black text-sm text-slate-900 shadow-2xs focus:border-emerald-500"
                         />
                       </div>
+                        <p className="text-[10px] font-semibold text-slate-500 mt-1 leading-snug">{t('Including bank receipts and purchases via coupon/redeem', 'bank-ൽ ലഭിച്ചതും coupon/redeem വഴി സാധനം വാങ്ങിയതും ഉൾപ്പെടെ')}</p>
                     </FormFieldBox>
 
                     <FormFieldBox
@@ -5769,7 +6091,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Input 
                           type="text"
                           readOnly
-                          value={fmtNum(parentTotalPending)}
+                          value={balanceText(parentTotalPending)}
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                         />
                       </div>
@@ -5865,7 +6187,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 {/* Amount mini-badge */}
                 <div className="bg-slate-900 text-white rounded-xl sm:rounded-2xl p-3 sm:p-4 flex justify-between items-center text-xs font-bold shadow-md">
                   <span className="text-slate-300 text-[10.5px] sm:text-xs font-black uppercase tracking-wide">{t('Parent Balance as stated:', 'മാതാവ് / പിതാവിന്റെ അംഗം രേഖപ്പെടുത്തിയ ബാക്കി:')}</span>
-                  <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">₹{parentTotalPending.toLocaleString('en-IN')}</span>
+                  <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">{balanceRs(parentTotalPending)}</span>
                 </div>
 
                 {/* FUTURE PREFERENCE, HARDSHIPS & CONDITIONS/DECLARATION (INSIDE GOLD BOX) */}
@@ -5996,7 +6318,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 text-xs w-full min-w-0">
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Highrich ID', 'ഹൈറിച്ച് ഐഡി')}</span>
-                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(childClaim?.highrichId)}</span>
+                <span className="font-mono font-bold text-slate-800 break-all">{fmtId(claimHighrichIdsText(childClaim))}</span>
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Mobile Number', 'മൊബൈൽ നമ്പർ')}</span>
@@ -6004,7 +6326,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               </div>
               <div className="bg-white/80 border border-emerald-100 rounded-xl p-2.5 min-w-0">
                 <span className="text-[10px] text-slate-500 font-bold block">{t('Balance as stated by member', 'അംഗം രേഖപ്പെടുത്തിയ ബാക്കി')}</span>
-                <span className="font-black text-emerald-700">₹{fmtNum(childClaim?.totalPending || childTotalPending)}</span>
+                <span className="font-black text-emerald-700">{balanceRs(childClaim?.totalPending || childTotalPending)}</span>
               </div>
             </div>
             <CompanyVerifiedBlock claim={childClaim} />
@@ -6223,10 +6545,13 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       placeholder={tPlaceholder('Enter Customer ID if known', 'കസ്റ്റമർ ഐഡി അറിയാമെങ്കിൽ നൽകുക')}
                       className="h-11 border-2 border-slate-200 rounded-xl font-bold bg-white text-xs sm:text-sm text-slate-900 shadow-xs focus:border-slate-400"
                     />
+                    {renderExtraIds('child')}
                   </FormFieldBox>
 
+                  {renderOldMobileField('child')}
+
                   <FormFieldBox
-                    label={tLabel('Joining Date', 'കമ്പനിയിൽ ചേർന്ന തീയതി (Joining Date)')}
+                    label={tLabel('Joining Date (only if you remember)', 'കമ്പനിയിൽ ചേർന്ന തീയതി – ഓർമ്മയുണ്ടെങ്കിൽ മാത്രം (Joining Date)')}
                     icon="📅"
                     badge={t('Optional', 'ഓപ്ഷണൽ')}
                     badgeType="optional"
@@ -6348,6 +6673,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   </div>
                 </div>
 
+                {renderAmountNotice()}
+
                 {/* Sub-breakup Selector */}
                 <div className="bg-amber-50/70 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-amber-200 sm:border-2 flex items-center gap-2.5 sm:gap-3 shadow-2xs sm:shadow-xs">
                    <Checkbox 
@@ -6400,6 +6727,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-white border border-emerald-200 sm:border-2 rounded-xl font-black text-sm text-slate-900 shadow-2xs focus:border-emerald-500"
                         />
                       </div>
+                        <p className="text-[10px] font-semibold text-slate-500 mt-1 leading-snug">{t('Including bank receipts and purchases via coupon/redeem', 'bank-ൽ ലഭിച്ചതും coupon/redeem വഴി സാധനം വാങ്ങിയതും ഉൾപ്പെടെ')}</p>
                     </FormFieldBox>
 
                     <FormFieldBox
@@ -6414,7 +6742,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <Input 
                           type="text"
                           readOnly
-                          value={fmtNum(childTotalPending)}
+                          value={balanceText(childTotalPending)}
                           className="pl-8 sm:pl-9 h-10 sm:h-11 bg-purple-50/70 border border-purple-300 sm:border-2 rounded-xl font-black text-sm text-purple-950 shadow-2xs cursor-not-allowed"
                         />
                       </div>
@@ -6510,7 +6838,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 {/* Amount mini-badge */}
                 <div className="bg-slate-900 text-white rounded-xl sm:rounded-2xl p-3 sm:p-4 flex justify-between items-center text-xs font-bold shadow-md">
                   <span className="text-slate-300 text-[10.5px] sm:text-xs font-black uppercase tracking-wide">{t('Child Balance as stated:', 'മകൻ / മകളുടെ അംഗം രേഖപ്പെടുത്തിയ ബാക്കി:')}</span>
-                  <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">₹{childTotalPending.toLocaleString('en-IN')}</span>
+                  <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">{balanceRs(childTotalPending)}</span>
                 </div>
 
                 {/* FUTURE PREFERENCE, HARDSHIPS & CONDITIONS/DECLARATION (INSIDE GOLD BOX) */}

@@ -91,3 +91,13 @@ export function fmtId(v: any): string {
   const s = safeText(v).trim();
   return s && s.toUpperCase() !== 'N/A' ? s : NOT_PROVIDED;
 }
+
+/** Highrich joining date is valid only between 01/01/2016 and 07/12/2023. Anything else
+ *  (e.g. the HCRS registration date picked up by mistake) is treated as not given. */
+export const validJoiningDate = (v: any): any => {
+  const d = toDateValue(v);
+  if (!d) return '';
+  const t = d.getTime();
+  if (t < new Date(2016, 0, 1).getTime() || t > new Date(2023, 11, 7, 23, 59, 59).getTime()) return '';
+  return v;
+};
