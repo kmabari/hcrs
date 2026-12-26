@@ -9,6 +9,7 @@ import ExtraLoginsPanel from './ExtraLoginsPanel';
 import ClaimMobileConflictsPanel from './ClaimMobileConflictsPanel';
 import ClaimGeoIssuesPanel from './ClaimGeoIssuesPanel';
 import { familyOrder, relationLabelOf } from '../lib/familySlots';
+import { claimHighrichIds, claimHighrichIdsText, samePanClaimIds, SAME_PAN_LABEL, latestConsent, hasV51Consent, filledByLabel, MIGRATION_CONSENT_LABEL, CONSENT_TEXT_VERSION } from '../lib/claimV5';
 import RenewalPaymentsReport from './RenewalPaymentsReport';
 import { isMainAdminAccount } from '../lib/adminAccess';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
@@ -1239,6 +1240,8 @@ export default function AdminDashboard({
     return true;
   });
   const [claimsError, setClaimsError] = useState<string | null>(null);
+  // v5: same PAN on more than one person's form → warning badge only (never blocks anything)
+  const samePanIds = useMemo(() => samePanClaimIds(claims), [claims]);
   const [supportTicketsError, setSupportTicketsError] = useState<string | null>(null);
 
    useEffect(() => {
@@ -1438,8 +1441,10 @@ export default function AdminDashboard({
       else if (editClaimFuturePreference === 'wait') priorityStatus = 'ORANGE';
       else if (editClaimFuturePreference === 'continue') priorityStatus = 'GREEN';
 
+      const keptExtraIds = Array.isArray(editingClaim.highrichIds) ? editingClaim.highrichIds.slice(1) : null;
       const updateData = {
         highrichId: editClaimHighrichId,
+        ...(keptExtraIds ? { highrichIds: [String(editClaimHighrichId || '').trim(), ...keptExtraIds].filter(Boolean) } : {}),
         sponsorName: editClaimSponsorName.trim(),
         sponsorMobile: editClaimSponsorMobile.trim(),
         noBreakup: editClaimNoBreakup,
@@ -4426,6 +4431,11 @@ export default function AdminDashboard({
                                               {relationLabelOf(c)}
                                             </span>
                                           )}
+                                          {samePanIds.has(c.id) && (
+                                            <span className="text-[9px] font-black px-1.5 py-0.5 bg-orange-50 text-orange-800 rounded border border-orange-300" title="Warning only – submission is not blocked">
+                                              ⚠ {SAME_PAN_LABEL}
+                                            </span>
+                                          )}
                                           {(c.membershipId?.toUpperCase().includes('-LIFE-') || c.membershipId?.toUpperCase().includes('-LM-') || memberObj?.membership_type === 'LIFE_MEMBER' || (memberObj as any)?.isLifeMember) && (
                                             <span className="text-[9px] font-black px-1.5 py-0.5 bg-amber-500/10 text-amber-700 rounded border border-amber-500/30 flex items-center gap-0.5">
                                               <Crown className="w-2.5 h-2.5 text-amber-500 fill-amber-400" /> Life Member
@@ -4440,8 +4450,8 @@ export default function AdminDashboard({
                                       </div>
                                     </TableCell>
                                     <TableCell>
-                                      <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
-                                        {fmtId(c.highrichId)}
+                                      <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md break-all">
+                                        {claimHighrichIdsText(c) || fmtId('')}
                                       </span>
                                     </TableCell>
                                     <TableCell>
@@ -4676,7 +4686,8 @@ export default function AdminDashboard({
                                       <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
                                         <span className="font-mono text-slate-400 shrink-0">#{cidx + 1}</span>
                                         <span className="font-extrabold text-slate-800 break-words">{clm.userName}</span>
-                                        <span className="font-mono text-slate-500 font-bold bg-slate-100 px-1.5 py-0.5 rounded text-[10px] shrink-0">{fmtId(clm.highrichId)}</span>
+                                        <span className="font-mono text-slate-500 font-bold bg-slate-100 px-1.5 py-0.5 rounded text-[10px] shrink-0">{claimHighrichIdsText(clm) || fmtId('')}</span>
+                                        {samePanIds.has(clm.id) && <span className="text-[9px] font-black px-1.5 py-0.5 bg-orange-50 text-orange-800 rounded border border-orange-300">⚠ {SAME_PAN_LABEL}</span>}
                                       </div>
                                       <div className="flex items-center justify-between sm:justify-end gap-3 font-mono font-bold">
                                         <span className="text-slate-600">₹{fmtNum(clm.totalPaid)}</span>
@@ -5574,7 +5585,7 @@ export default function AdminDashboard({
                     </Badge>
                   </DialogTitle>
                   <DialogDescription className="text-xs font-bold text-slate-400">
-                    Highrich ID: {fmtId(selectedClaim.highrichId)} • Submitted: {formatClaimDate(selectedClaim.createdAt)}
+                    Highrich ID: {claimHighrichIdsText(selectedClaim) || fmtId('')} • Submitted: {formatClaimDate(selectedClaim.createdAt)}
                   </DialogDescription>
                 </DialogHeader>
 
@@ -5586,6 +5597,30 @@ export default function AdminDashboard({
                   <DetailItem label="Total Received" value={fmtINR(selectedClaim.totalReceived)} />
                   <DetailItem label="Balance Pending" value={fmtINR(selectedClaim.totalPending)} />
                 </div>
+
+                {samePanIds.has(selectedClaim.id) && (
+                  <div className="p-3 rounded-2xl border border-orange-300 bg-orange-50 text-xs font-black text-orange-900">
+                    ⚠ {SAME_PAN_LABEL} — PAN {String(selectedClaim.panNumber || selectedClaim.pan || '').toUpperCase()} (warning only; not blocked)
+                  </div>
+                )}
+
+                {(() => {
+                  const ids = claimHighrichIds(selectedClaim);
+                  const rec = latestConsent(selectedClaim);
+                  const v51 = hasV51Consent(rec);
+                  const fb = filledByLabel(rec?.filledBy || selectedClaim.filledBy);
+                  return (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <DetailItem label="PAN" value={String(selectedClaim.panNumber || selectedClaim.pan || '') || 'N/A'} />
+                      <DetailItem label="Own mobile (this form)" value={String(selectedClaim.individualMobile || '') || 'N/A'} />
+                      <DetailItem label="Old mobile (company)" value={selectedClaim.oldMobileSameAsCurrent ? `Same as current${selectedClaim.oldRegisteredMobile ? ' (' + selectedClaim.oldRegisteredMobile + ')' : ''}` : (selectedClaim.oldRegisteredMobile || 'N/A')} />
+                      <DetailItem label={`Highrich IDs (${ids.length})`} value={ids.join(', ') || 'N/A'} />
+                      <DetailItem label="Filled by" value={fb || 'N/A'} />
+                      <DetailItem label="Consent" value={v51 ? `Ticked online ${fmtDateTime(rec?.acceptedAt) || ''} • text ${rec?.consentTextVersion || CONSENT_TEXT_VERSION}` : MIGRATION_CONSENT_LABEL} />
+                      {selectedClaim.healthConsent ? <DetailItem label="Health info consent" value="Given (HCRS committee only)" /> : null}
+                    </div>
+                  );
+                })()}
 
                 {selectedClaim.sponsorName && (
                   <div className="grid grid-cols-2 gap-3">

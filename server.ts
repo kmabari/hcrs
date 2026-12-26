@@ -2675,6 +2675,54 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
     }
   });
 
+  // Admin (main admin only – /api/admin/* is guarded by createMainAdminGuard): correct the OWN mobile of a family
+  // member's statement form, for the "same mobile on more than one form" list. Nothing is deleted. Every change is
+  // written to the append-only claimAuditLog collection (old value, new value, admin uid, time).
+  // Self forms are not changed here: the main member's mobile is the login/household key – change it in the member profile.
+  app.post(["/api/admin/claim-mobile-update", "/admin/claim-mobile-update"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: 'Database unavailable' });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: 'Main admin access is required' });
+      const claimId = String(req.body?.claimId || '').trim();
+      let digits = String(req.body?.mobile ?? '').replace(/\D/g, '');
+      if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+      if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+      if (!claimId || claimId.includes('/')) return res.status(400).json({ error: 'Invalid form id' });
+      if (!/^\d{10}$/.test(digits)) return res.status(400).json({ error: 'Enter a 10 digit mobile' });
+      const ref = dbAdmin.collection('claims').doc(claimId);
+      const snap = await ref.get();
+      if (!snap.exists) return res.status(404).json({ error: 'Form not found' });
+      const x: any = snap.data() || {};
+      const rel = String(x.relation || 'Self');
+      if (!x.relation || rel === 'Self' || rel === 'self') return res.status(400).json({ error: 'Self form: change the mobile in the member profile instead.' });
+      const last10 = (v: any) => String(v ?? '').replace(/\D/g, '').slice(-10);
+      const oldValue = last10(x.individualMobile || x.memberMobile || '');
+      if (oldValue === digits) return res.status(400).json({ error: 'Same as the current mobile' });
+      // ONE MOBILE – ONE FORM: reject if any other form already uses this mobile (own mobile or main member mobile).
+      const all = await dbAdmin.collection('claims').get();
+      const clash = all.docs.find((d: any) => {
+        if (d.id === claimId) return false;
+        const c: any = d.data() || {};
+        if (c.deletedAt || c.status === 'deleted') return false;
+        return [c.individualMobile, c.memberMobile, c.userMobile].some(v => last10(v) === digits);
+      });
+      if (clash) return res.status(409).json({ error: 'This mobile is already used on another form' });
+      const relField = ['Wife', 'Husband', 'Spouse'].includes(rel) ? 'spouseMobile' : ['Mother', 'Father', 'Parent'].includes(rel) ? 'parentMobile' : 'childMobile';
+      const batch = dbAdmin.batch();
+      batch.update(ref, { individualMobile: digits, memberMobile: digits, [relField]: digits, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+      batch.set(dbAdmin.collection('claimAuditLog').doc(), {
+        action: 'claim_mobile_correction', claimId, relation: rel, field: 'individualMobile',
+        oldValue, newValue: digits, adminUid: who.uid, adminEmail: who.email || '',
+        at: admin.firestore.FieldValue.serverTimestamp(), atIso: new Date().toISOString()
+      });
+      await batch.commit();
+      return res.json({ success: true, claimId, oldValue, newValue: digits });
+    } catch (err: any) {
+      return res.status(500).json({ error: String(err?.message || 'update failed').slice(0, 200) });
+    }
+  });
+
   // Admin: statement forms whose district / mandalam can't be recognised (read-only, nothing is changed).
   app.get(["/api/admin/claim-geo-issues", "/admin/claim-geo-issues"], async (_req, res) => {
     try {

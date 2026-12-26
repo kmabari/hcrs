@@ -10,6 +10,7 @@ import { fmtDate, fmtDateTime, fmtNum } from './format';
 export const VERIFICATION_NOTE = 'Verified against company records as available on 07.12.2023, without prejudice to the rights and contentions of the company in pending proceedings.';
 import { districtName as geoDistrictName, normalizeConstituency } from './geo';
 import { familyOrder, relationLabelOf } from './familySlots';
+import { claimHighrichIds, latestConsent, hasV51Consent, filledByLabel, MIGRATION_CONSENT_LABEL } from './claimV5';
 
 export const formatClaimDateTime = (ts: any): string => {
   // v5: always DD/MM/YYYY, hh:mm AM/PM; never "[object Object]" (handles JSON `_seconds` timestamps too)
@@ -865,8 +866,13 @@ export const renderPersonCourtClaimPage = (
   const joinParts = fxDateParts(joiningDateRaw);
   const stmtDateText = stmtParts[0] ? `${stmtParts[0]} / ${stmtParts[1]} / ${stmtParts[2]}` : 'DD / MM / YYYY';
   const mobileDigits = String(individualMobile || primaryMobile || '').replace(/\D/g, '').slice(-10);
-  const hrId = String(claim.highrichId || '').trim();
+  const hrIds = claimHighrichIds(claim);
+  const hrId = hrIds[0] || '';
   const hrBoxCount = Math.min(Math.max(12, hrId.length), 18);
+  // v5: more than one Highrich ID → printed as a comma-separated line instead of character boxes.
+  const hrIdHtml = hrIds.length > 1
+    ? `<div class="fx-lines fx-lines-1" style="font-size: ${hrIds.join(', ').length > 34 ? 9 : 11}px; line-height: 21px;">${fxEsc(hrIds.join(', '))}</div>`
+    : fxBoxes(hrId, hrBoxCount);
   const panChars = String(panStr || '').replace(/\s/g, '').toUpperCase().slice(0, 10);
   const nameText = fxEsc(memberName === 'N/A' ? '' : memberName);
   const distText = fxEsc(`${districtName}${asslyName && asslyName !== 'N/A' ? ' • ' + asslyName : ''}`);
@@ -874,10 +880,15 @@ export const renderPersonCourtClaimPage = (
   const placeText = fxEsc(claim.place || claim.declarationPlace || userProf?.place || '');
   const cvOn = !!cv;
   // v5 consent record: new forms carry consentRecord; older forms rely on the HCRS membership consent (nothing written to DB).
-  const consentRec: any = claim.consentRecord || (Array.isArray(claim.consentHistory) && claim.consentHistory.length ? claim.consentHistory[claim.consentHistory.length - 1] : null);
-  const consentLine = consentRec
-    ? fxEsc(`Consent recorded online: ${fmtDateTime(consentRec.acceptedAt) || '-'} • Consent text ${consentRec.version || ''}${consentRec.filledBy ? ' • Filled by: ' + consentRec.filledBy : ''}`)
-    : `Form submitted: ${fxEsc(fmtDate(claim.createdAt) || '-')} • അധിക നിബന്ധനകൾ: HCRS അംഗത്വ സമ്മതം പ്രകാരം`;
+  // v5.1: the consent/authorisation line is shown only when the member actually ticked the v5.1 ticks;
+  // older records are labelled as migration and are never shown as if those ticks were given.
+  const consentRec: any = latestConsent(claim);
+  const fbText = filledByLabel(consentRec?.filledBy || claim.filledBy, 'both', false);
+  const consentLine = consentRec && hasV51Consent(consentRec)
+    ? fxEsc(`സമ്മതവും അധികാരപ്പെടുത്തലും ഓൺലൈനായി രേഖപ്പെടുത്തിയത്: ${fmtDateTime(consentRec.acceptedAt) || '-'} – Consent text ${consentRec.consentTextVersion || consentRec.version || ''}${fbText ? ' – Filled by: ' + fbText : ''}`)
+    : consentRec
+      ? fxEsc(`Consent recorded online: ${fmtDateTime(consentRec.acceptedAt) || '-'} • Consent text ${consentRec.version || ''}${fbText ? ' • Filled by: ' + fbText : ''} • അധിക നിബന്ധനകൾ: ${MIGRATION_CONSENT_LABEL}`)
+      : `Form submitted: ${fxEsc(fmtDate(claim.createdAt) || '-')} • അധിക നിബന്ധനകൾ: ${fxEsc(MIGRATION_CONSENT_LABEL)}`;
   // Family forms: say whose household this belongs to and the relation.
   const relText = String(claim.relationLabel || claim.relation || '').trim();
   const mainName = String(userProf?.name || '').trim();
@@ -924,7 +935,7 @@ export const renderPersonCourtClaimPage = (
             <div class="fx-label">CUSTOMER PAN CARD NUMBER</div>
             ${fxBoxes(panChars, 10)}
             <div class="fx-label">CUSTOMER ID / HR ID / MEMBER ID</div>
-            ${fxBoxes(hrId, hrBoxCount)}
+            ${hrIdHtml}
             <div class="fx-label">JOINING DATE</div>
             ${fxBoxes(joinParts.join(''), 8, { gapAfter: [1, 3] })}
             <div class="fx-hint">DD &nbsp;&nbsp;MM &nbsp;&nbsp;&nbsp;YYYY</div>
@@ -935,7 +946,7 @@ export const renderPersonCourtClaimPage = (
         <div class="fx-orange-rule"></div>
         <div class="fx-amount fx-amount-blue"><div class="fx-amount-label">ADVANCE PAYMENT AMOUNT (₹)</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(paidVal), 10, { align: 'right', size: 'lg' })}</div>
         <div class="fx-amount fx-amount-teal"><div class="fx-amount-label">AMOUNT RECEIVED (₹)</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(receivedVal), 10, { align: 'right', size: 'lg' })}</div>
-        <div class="fx-amount fx-amount-orange"><div class="fx-amount-label">BALANCE AMOUNT (₹)</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(pendingBalance), 10, { align: 'right', size: 'lg' })}</div>
+        <div class="fx-amount fx-amount-orange"><div class="fx-amount-label">BALANCE AMOUNT (₹)${pendingBalance < 0 ? ' <span style="font-size: 11px; color: #0f172a;">— ബാക്കി ഇല്ല / No balance</span>' : ''}</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(pendingBalance), 10, { align: 'right', size: 'lg' })}</div>
 
         <div class="fx-sec fx-sec-blue" style="margin-top: 8px;">3. CUSTOMER DECLARATION &amp; CONFIRMATION</div>
         <div class="fx-card fx-card-teal fx-decl">
@@ -1136,7 +1147,7 @@ export const renderPersonFullAdminClaimPage = (
             </div>
             <div>
               <span class="meta-label">Customer ID</span>
-              <span class="meta-val font-mono" style="color: #003366; font-size: 12px;">${claim.highrichId || 'Not provided'}</span>
+              <span class="meta-val font-mono" style="color: #003366; font-size: 12px;">${claimHighrichIds(claim).join(', ') || 'Not provided'}</span>
             </div>
             <div>
               <span class="meta-label">PAN Card Number</span>
