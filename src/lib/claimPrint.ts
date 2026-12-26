@@ -995,7 +995,7 @@ export const renderPersonCourtClaimPage = (
           </div>
         </div>
         <div style="font-size: 7.5px; color: #334155; margin-top: 3px; line-height: 1.25; text-align: center;">
-          Any amount, if paid, shall be paid only to the member's own bank account. &nbsp;•&nbsp; Prepared by HCRS with the member's consent for use before the Company, the Competent Authority or the Court. Not a guarantee of payment; creates no new liability.
+          Any amount, if paid, shall be paid only to the member's own bank account. &nbsp;•&nbsp; Not an application for payment. A record of the member's amounts, prepared by HCRS with the member's consent, to be used as proof at any stage, depending on the course and outcome of the pending proceedings. Creates no new liability.
         </div>
       </div>
     </div>

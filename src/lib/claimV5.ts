@@ -4,7 +4,7 @@
  */
 
 /** Version id of the consent tick texts below. Bump when any tick text changes. */
-export const CONSENT_TEXT_VERSION = 'v5.2';
+export const CONSENT_TEXT_VERSION = 'v5.3';
 
 /** Consent ticks (Section 5). `declaration_true_correct` is the existing advocate-approved declaration tick. */
 export const CONSENT_TICKS = {
@@ -14,9 +14,9 @@ export const CONSENT_TICKS = {
     en: 'I agree that my details may be used to prepare this record and for company-appointed staff to verify them against company records.',
   },
   noAssurance: {
-    id: 'no_payment_assurance',
-    ml: 'ഈ ഫോം സമർപ്പിച്ചതുകൊണ്ട് പണം ലഭിക്കുമെന്ന് ഉറപ്പില്ലെന്ന് മനസ്സിലാക്കുന്നു.',
-    en: 'I understand that submitting this form does not assure any payment.',
+    id: 'record_for_proof_not_payment_application',
+    ml: 'ഈ സ്റ്റേറ്റ്മെന്റ് ഇപ്പോൾ പണം ലഭിക്കുന്നതിനുള്ളതല്ല. കോടതിയിലുള്ള കേസിന്റെ ഗതിയും തീർപ്പും അനുസരിച്ച്, എന്റെ തുക ആവശ്യപ്പെടുന്നതിനോ ക്ലെയിം നൽകുന്നതിനോ ഏത് ഘട്ടത്തിലും തെളിവായി ഉപയോഗിക്കാൻ എന്റെ തുകയുടെ വിവരങ്ങൾ രേഖപ്പെടുത്തി വെക്കുന്നതാണെന്ന് മനസ്സിലാക്കുന്നു.',
+    en: 'I understand that this statement is not for receiving payment now. It records my amounts so that, depending on the course and outcome of the pending court proceedings, it can be used as proof at any stage to ask for my amount or to file a claim.',
   },
   authorise: {
     id: 'authorise_hcrs_submit_and_share_phone',
