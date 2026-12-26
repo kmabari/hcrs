@@ -27,7 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { auth, db, storage, handleFirestoreError, OperationType, secondaryAuth, secondaryDb } from './lib/firebase';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, signInWithPopup, signInWithRedirect, getRedirectResult, updatePassword } from 'firebase/auth';
 import { Clock, LogOut, Camera, ShieldCheck, RefreshCw, Users, ShieldAlert, ArrowRight, Eye, EyeOff, Pencil, Trash2, MoreVertical, Receipt, Mail, Smartphone, Search, MapPin, Plus, CheckCircle2, AlertTriangle, Info, Printer, Download, Share2, FileText, MessageCircle, LayoutDashboard } from 'lucide-react';
-import { Timestamp, setDoc, doc, updateDoc, deleteDoc, collection, onSnapshot, query, getDoc, getDocs, runTransaction, serverTimestamp, where, increment, limit, addDoc, writeBatch, getDocsFromServer, getDocFromServer } from 'firebase/firestore';
+import { Timestamp, setDoc, doc, updateDoc, deleteDoc, collection, onSnapshot, query, getDoc, getDocs, runTransaction, serverTimestamp, where, increment, limit, addDoc, writeBatch, getDocsFromServer, getDocFromServer, getCountFromServer } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { compressImage } from './lib/imageUtils';
 import { googleProvider } from './lib/firebase';
@@ -240,16 +240,10 @@ export default function App() {
   }, [user, view]);
 
   const [verifiedMember, setVerifiedMember] = useState<UserProfile | null>(null);
+  // The member list is cached only in IndexedDB. The old localStorage copy was too small for
+  // ~8,700 members, so it held a stale partial list (e.g. 6,632) that blocked the full copy.
   const [members, setMembers] = useState<UserProfile[]>(() => {
-    try {
-      const cached = localStorage.getItem('hcrs_cached_members_list');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {
-      console.warn("Error loading initial cached members:", e);
-    }
+    try { localStorage.removeItem('hcrs_cached_members_list'); } catch {}
     return [];
   });
 
@@ -261,7 +255,7 @@ export default function App() {
   useEffect(() => {
     idbGet<UserProfile[]>('hcrs_cached_members_list').then((cached) => {
       if (cached && Array.isArray(cached) && cached.length > 0) {
-        setMembers((prev) => (prev.length === 0 ? cached : prev));
+        setMembers((prev) => (prev.length < cached.length ? cached : prev));
       }
     }).catch(() => {}).finally(() => setMembersCacheChecked(true));
   }, []);
@@ -479,7 +473,7 @@ export default function App() {
       // Persist to IndexedDB
       try {
         await idbSet('hcrs_cached_members_list', cleanList);
-        await idbSet('hcrs_members_sync_meta', { lastFullSync: Date.now(), lastDeltaSync: Date.now() });
+        await idbSet('hcrs_members_sync_meta', { lastFullSync: Date.now(), lastDeltaSync: Date.now(), v: MEMBERS_CACHE_VERSION });
       } catch (idbErr) {
         console.warn("IndexedDB cache save notice:", idbErr);
       }
@@ -516,7 +510,8 @@ export default function App() {
   // members who were added/changed since the last sync (a handful of documents) instead of
   // all ~8,500. A full download happens only the first time, when the local copy is older
   // than FULL_SYNC_MAX_AGE_MS, or when the admin presses "Sync DB".
-  const FULL_SYNC_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+  const FULL_SYNC_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+  const MEMBERS_CACHE_VERSION = 2; // bump to force one fresh full download on every device
   const deltaSyncDoneForUidRef = useRef<string | null>(null);
 
   const timestampToMillis = (v: any): number => {
@@ -530,9 +525,9 @@ export default function App() {
   };
 
   const syncMembersDelta = useCallback(async (activeUser: UserProfile, currentMembers: UserProfile[]) => {
-    const meta = await idbGet<{ lastFullSync?: number; lastDeltaSync?: number }>('hcrs_members_sync_meta').catch(() => null);
+    const meta = await idbGet<{ lastFullSync?: number; lastDeltaSync?: number; v?: number }>('hcrs_members_sync_meta').catch(() => null);
     const now = Date.now();
-    if (!meta?.lastFullSync || now - meta.lastFullSync > FULL_SYNC_MAX_AGE_MS) {
+    if (!meta?.lastFullSync || meta.v !== MEMBERS_CACHE_VERSION || now - meta.lastFullSync > FULL_SYNC_MAX_AGE_MS) {
       // Too old (or never synced): do one full refresh in the background, without blocking the screen.
       refreshMembersList(activeUser);
       return;
@@ -570,7 +565,17 @@ export default function App() {
       });
       try { await idbSet('hcrs_cached_members_list', merged); } catch {}
     }
-    try { await idbSet('hcrs_members_sync_meta', { lastFullSync: meta.lastFullSync, lastDeltaSync: now }); } catch {}
+    try { await idbSet('hcrs_members_sync_meta', { lastFullSync: meta.lastFullSync, lastDeltaSync: now, v: MEMBERS_CACHE_VERSION }); } catch {}
+
+    // Safety check (main admin only): if the local list is clearly smaller than the database,
+    // download the full list once in the background. A count query costs ~1 read per 1,000 members.
+    if (isMaster) {
+      try {
+        const total = (await getCountFromServer(collection(db, 'users'))).data().count;
+        const localCount = (await idbGet<UserProfile[]>('hcrs_cached_members_list'))?.length || 0;
+        if (total - localCount > MAIN_ADMINS.length + 5) refreshMembersList(activeUser);
+      } catch (e) { console.warn('Member count check notice:', e); }
+    }
   }, [refreshMembersList]);
 
   // Auto-sync members when an admin or operator enters the dashboard
@@ -3157,9 +3162,7 @@ export default function App() {
             expiryDate: cleanData.expiryDate || m.expiryDate
           };
         });
-        try {
-          localStorage.setItem('hcrs_cached_members_list', JSON.stringify(nextList));
-        } catch (e) {}
+        idbSet('hcrs_cached_members_list', nextList).catch(() => {});
         return nextList;
       });
 
@@ -3320,7 +3323,6 @@ export default function App() {
       // Synchronize cached member lists in storage
       try {
         const nextList = members.map(m => m.uid === uid ? { ...m, ...cleanData } : m);
-        localStorage.setItem('hcrs_cached_members_list', JSON.stringify(nextList));
         await idbSet('hcrs_cached_members_list', nextList);
       } catch (e) {}
 
