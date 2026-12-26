@@ -4,7 +4,7 @@ import html2canvas from 'html2canvas';
 import { html2canvasOklchOnClone } from './imageUtils';
 import { sanitizeMemberAddress } from './utils';
 import { toast } from 'sonner';
-import { fmtDate, fmtDateTime, fmtNum } from './format';
+import { fmtDate, fmtDateTime, fmtNum, validJoiningDate } from './format';
 
 // Wording for the company verification block. Placeholder until the company's advocate finalises it.
 export const VERIFICATION_NOTE = 'Verified against company records as available on 07.12.2023, without prejudice to the rights and contentions of the company in pending proceedings.';
@@ -835,7 +835,7 @@ export const renderPersonCourtClaimPage = (
   const cvEsc = (t: any) => String(t ?? '').replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' } as any)[ch]);
   const cvDate = cv?.auditDate ? fmtDate(cv.auditDate) : '';
 
-  const joiningDateRaw = claim.joiningDate || (isSelf ? (userProf?.joiningDate || claim.registrationDate || userProf?.registrationDate) : '');
+  const joiningDateRaw = validJoiningDate(claim.joiningDate || (isSelf ? userProf?.joiningDate : ''));
   const joiningDateStr = joiningDateRaw ? formatClaimDateOnly(joiningDateRaw) : '................................';
 
   // ---- Redesigned form (shared by customer print, admin print and PDF) ----
@@ -944,7 +944,7 @@ export const renderPersonCourtClaimPage = (
 
         <div class="fx-sec fx-sec-teal">2. FINANCIAL STATEMENT – AMOUNT RECEIVED IN THE COURSE OF BUSINESS<br/><span>FOR SUPPLY OF GOODS &amp; PROVISION OF SERVICES</span></div>
         <div class="fx-orange-rule"></div>
-        <div class="fx-amount fx-amount-blue"><div class="fx-amount-label">ADVANCE PAYMENT AMOUNT (₹)</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(paidVal), 10, { align: 'right', size: 'lg' })}</div>
+        <div class="fx-amount fx-amount-blue"><div class="fx-amount-label">CONSIGNMENT ADVANCE PAID (₹)</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(paidVal), 10, { align: 'right', size: 'lg' })}</div>
         <div class="fx-amount fx-amount-teal"><div class="fx-amount-label">AMOUNT RECEIVED (₹)</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(receivedVal), 10, { align: 'right', size: 'lg' })}</div>
         <div class="fx-amount fx-amount-orange"><div class="fx-amount-label">BALANCE AMOUNT (₹)${pendingBalance < 0 ? ' <span style="font-size: 11px; color: #0f172a;">— ബാക്കി ഇല്ല / No balance</span>' : ''}</div><div class="fx-rs">₹</div>${fxBoxes(fxAmount(pendingBalance), 10, { align: 'right', size: 'lg' })}</div>
 
@@ -972,7 +972,7 @@ export const renderPersonCourtClaimPage = (
             <div class="fx-vrow"><span class="fx-label">1. ADVANCE AMOUNT:</span>${fxBoxes(cvNum(cv?.advanceAmount), 10, { align: 'right', size: 'sm' })}</div>
             <div class="fx-vrow"><span class="fx-label">3. BALANCE AS PER COMPANY RECORDS:</span>${fxBoxes(cvNum(cv?.finalNetBalance), 10, { align: 'right', size: 'sm' })}</div>
             <div class="fx-vrow"><span class="fx-label">2. VERIFIED AMOUNT RECEIVED:</span>${fxBoxes(cvNum(cv?.returnReceived), 10, { align: 'right', size: 'sm' })}</div>
-            <div class="fx-vrow"><span class="fx-label">4. BANK LEDGER FOLIO / UTR:</span>${fxBoxes(cv && cv.bankRef ? String(cv.bankRef) : '', 12, { size: 'sm' })}</div>
+            <div class="fx-vrow"><span class="fx-label">4. VERIFICATION REF:</span>${fxBoxes(cv && cv.bankRef ? String(cv.bankRef) : '', 12, { size: 'sm' })}</div>
           </div>
           <div class="fx-checks">
             <span>${cvTick(cvOn)} RECORDS VERIFIED</span>
@@ -1075,11 +1075,9 @@ export const renderPersonFullAdminClaimPage = (
       isChild ? claim.childJoiningDate : ''
     )) ||
     userProf?.joiningDate ||
-    claim.registrationDate ||
-    userProf?.registrationDate ||
-    userProf?.regDate ||
     '';
-  const joiningDateStr = joiningDateRaw ? formatClaimDateOnly(joiningDateRaw) : 'N/A';
+  const joiningDateRaw2 = validJoiningDate(joiningDateRaw);
+  const joiningDateStr = joiningDateRaw2 ? formatClaimDateOnly(joiningDateRaw2) : 'നൽകിയിട്ടില്ല (Not provided)';
 
   const adminPaid = Number(claim.totalPaid) || 0;
   const adminReceived = Number(claim.totalReceived) || 0;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { fmtDate, fmtId, fmtNum } from '../lib/format';
+import { fmtDate, fmtId, fmtNum, validJoiningDate } from '../lib/format';
 import { DistrictSelect, ConstituencySelect } from './GeoSelect';
 import { normalizeDistrict, normalizeConstituency, constituenciesFor, districtLabel } from '../lib/geo';
 import { type ChildSlot, CHILD_SLOTS, isChildRelation, childGenderKnown, childRelOf, childSlotNo, childSlotKey, childSlotFormNo, childSlotMl, childSlotEn } from '../lib/familySlots';
@@ -1060,8 +1060,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
   const [settlementIfsc, setSettlementIfsc] = useState(user?.settlementIfsc || user?.ifscCode || '');
 
   // Joining Date state variables
-  const [customerJoiningDate, setCustomerJoiningDate] = useState((user as any)?.joiningDate || (user as any)?.registrationDate || '');
-  const [selfJoiningDate, setSelfJoiningDate] = useState((user as any)?.joiningDate || (user as any)?.registrationDate || '');
+  const [customerJoiningDate, setCustomerJoiningDate] = useState(validJoiningDate((user as any)?.joiningDate) || '');
+  const [selfJoiningDate, setSelfJoiningDate] = useState(validJoiningDate((user as any)?.joiningDate) || '');
   const [spouseJoiningDate, setSpouseJoiningDate] = useState('');
   const [parentJoiningDate, setParentJoiningDate] = useState('');
   const [childJoiningDate, setChildJoiningDate] = useState('');
@@ -1408,8 +1408,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     if (claim.consentLegal !== undefined) setConsentLegal(!!claim.consentLegal);
     if (claim.place || claim.customerPlace) setCustomerPlace(claim.place || claim.customerPlace);
     if (claim.joiningDate) {
-      setSelfJoiningDate(claim.joiningDate);
-      setCustomerJoiningDate(claim.joiningDate);
+      setSelfJoiningDate(validJoiningDate(claim.joiningDate) || '');
+      setCustomerJoiningDate(validJoiningDate(claim.joiningDate) || '');
     }
   };
 
@@ -1429,7 +1429,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     if (claim.userConstituency || claim.constituency) setSpouseConstituency(claim.userConstituency || claim.constituency);
     if (claim.postOffice) setSpousePostOffice(claim.postOffice);
     if (claim.pincode) setSpousePincode(claim.pincode);
-    if (claim.joiningDate) setSpouseJoiningDate(claim.joiningDate);
+    if (claim.joiningDate) setSpouseJoiningDate(validJoiningDate(claim.joiningDate) || '');
     if (Array.isArray(claim.categories)) setSpouseCategories(claim.categories);
     if (claim.otherCategory) setSpouseOtherCategory(claim.otherCategory);
     if (claim.categoryDetails) setSpouseCategoryDetails(claim.categoryDetails);
@@ -1475,7 +1475,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     if (claim.userConstituency || claim.constituency) setParentConstituency(claim.userConstituency || claim.constituency);
     if (claim.postOffice) setParentPostOffice(claim.postOffice);
     if (claim.pincode) setParentPincode(claim.pincode);
-    if (claim.joiningDate) setParentJoiningDate(claim.joiningDate);
+    if (claim.joiningDate) setParentJoiningDate(validJoiningDate(claim.joiningDate) || '');
     if (Array.isArray(claim.categories)) setParentCategories(claim.categories);
     if (claim.otherCategory) setParentOtherCategory(claim.otherCategory);
     if (claim.categoryDetails) setParentCategoryDetails(claim.categoryDetails);
@@ -1521,7 +1521,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     if (claim.userConstituency || claim.constituency) setChildConstituency(claim.userConstituency || claim.constituency);
     if (claim.postOffice) setChildPostOffice(claim.postOffice);
     if (claim.pincode) setChildPincode(claim.pincode);
-    if (claim.joiningDate) setChildJoiningDate(claim.joiningDate);
+    if (claim.joiningDate) setChildJoiningDate(validJoiningDate(claim.joiningDate) || '');
     if (Array.isArray(claim.categories)) setChildCategories(claim.categories);
     if (claim.otherCategory) setChildOtherCategory(claim.otherCategory);
     if (claim.categoryDetails) setChildCategoryDetails(claim.categoryDetails);
@@ -3903,14 +3903,14 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             </div>
 
             <div className="flex items-center justify-between sm:justify-end gap-2 text-xs font-bold text-slate-600 shrink-0">
-              <span>ആകെ റീഫണ്ട് വിഹിതം:</span>
+              <span>ആകെ ബാക്കി തുക (അംഗം രേഖപ്പെടുത്തിയത്):</span>
               <span className="font-mono font-black text-[#003366]">
                 ₹{submittedClaims.reduce((s, c) => s + (Number(c.totalPending) || 0), 0).toLocaleString('en-IN')}
               </span>
               {submittedClaims.some((c: any) => c.companyVerification) && (
                 <>
                   <span className="hidden sm:inline text-slate-300">|</span>
-                  <span>കമ്പനി പരിശോധിച്ച ബാലൻസ്:</span>
+                  <span>കമ്പനി രേഖ പ്രകാരം ബാക്കി:</span>
                   <span className="font-mono font-black text-emerald-700">
                     ₹{submittedClaims.reduce((s, c: any) => s + (Number(c.companyVerification?.finalNetBalance) || 0), 0).toLocaleString('en-IN')}
                   </span>
@@ -3929,7 +3929,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   ? getCourtComboHtml(combinedUserForPrint, claimsForStatement)
                   : getSingleCourtClaimHtml(combinedUserForPrint, claimsForStatement[selectedStatementIdx], selectedStatementIdx + 1, claimsForStatement.length)
               }
-              title="Consignment Advance Court Statement"
+              title="Member Statement"
               className="w-full h-full min-h-[520px] sm:min-h-[750px] md:min-h-[850px] border-0 bg-white block"
             />
           </div>
@@ -3937,7 +3937,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           {/* Bottom Footer with Back to Dashboard */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 pb-8 w-full">
             <p className="text-xs text-slate-600 font-bold text-center sm:text-left">
-              ✓ ഈ രേഖയാണ് കമ്പനിയിലേക്ക് / കോടതിയിലേക്ക് സമർപ്പിക്കപ്പെടേണ്ട ഉപഭോക്താവിന്റെ ഔദ്യോഗിക ക്ലെയിം സെറ്റിൽമെന്റ് ഫോം.
+              ✓ ഇത് HCRS തയ്യാറാക്കുന്ന അംഗത്തിന്റെ സ്റ്റേറ്റ്മെന്റ് (facilitation രേഖ) ആണ്. കമ്പനി പരിശോധനയ്ക്കുള്ളതാണ്; ഇത് കോടതി രേഖയോ പണം ലഭിക്കുമെന്ന ഉറപ്പോ അല്ല.
             </p>
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <Button
