@@ -1190,7 +1190,7 @@ export const renderPersonFullAdminClaimPage = (
             ) : (
               `
                 <tr>
-                  <td style="font-weight: 800; font-size: 11.5px;">Consignment Advance Account (${claim.categories ? formatClaimCategories(claim.categories) : 'General'})</td>
+                  <td style="font-weight: 800; font-size: 11.5px;">Consignment Advance${claim.categories && formatClaimCategories(claim.categories) ? ` (${formatClaimCategories(claim.categories)})` : ''}</td>
                   <td style="text-align: right; font-family: monospace; font-weight: 700; font-size: 12px;">₹${adminPaid.toLocaleString('en-IN')}</td>
                   <td style="text-align: right; font-family: monospace; font-weight: 700; color: #16a34a; font-size: 12px;">₹${adminReceived.toLocaleString('en-IN')}</td>
                   <td style="text-align: right; font-family: monospace; font-weight: 900; color: #7e22ce; font-size: 12.5px;">₹${adminPending.toLocaleString('en-IN')}</td>
@@ -2311,6 +2311,64 @@ export const shareCourtClaimPdf = (claim: any, memberProfile?: any) => shareCour
 /**
  * Print Full Admin Claim Report (Single person)
  */
+/** Screen + print shell for the admin (HCRS internal) prints: fixed A4 width (760px) scaled to fit phones. */
+export const adminPrintShell = (title: string, pagesHtml: string[]): string => `
+    <!DOCTYPE html>
+    <html lang="ml">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
+        <title>${title}</title>
+        <style>
+          ${getCourtReportBaseStyles()}
+          html, body { margin: 0; padding: 0; background: #f1f5f9; width: 100%; overflow-x: hidden; }
+          .admin-toolbar { position: sticky; top: 0; z-index: 10; display: flex; gap: 8px; justify-content: flex-end; padding: 8px 10px; background: #0f2a4a; }
+          .admin-toolbar button { border: 0; border-radius: 8px; padding: 8px 12px; font-weight: 800; font-size: 13px; cursor: pointer; }
+          .page-scaler-wrapper { width: 100%; display: flex; justify-content: center; align-items: flex-start; box-sizing: border-box; margin: 0 0 16px 0; padding: 8px 0; }
+          .page-container { width: 760px; min-width: 760px; box-shadow: 0 4px 20px -2px rgba(0,0,0,0.1); border: 1.5px solid #cbd5e1; background: #ffffff; margin: 0 auto; transform-origin: top center; flex-shrink: 0; }
+          @media print {
+            html, body { padding: 0 !important; background: #ffffff !important; overflow: visible !important; }
+            .admin-toolbar { display: none !important; }
+            .page-scaler-wrapper { display: block !important; height: auto !important; margin: 0 !important; padding: 0 !important; }
+            .page-container { width: 100% !important; min-width: 0 !important; transform: none !important; box-shadow: none !important; border: none !important; margin: 0 !important; max-width: 100% !important; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="admin-toolbar no-print">
+          <button onclick="window.print()" style="background:#22c55e;color:#fff;">🖨️ പ്രിന്റ് (Print)</button>
+          <button onclick="window.close()" style="background:#ef4444;color:#fff;">✕ ക്ലോസ് (Close)</button>
+        </div>
+        ${pagesHtml.map(p => `<div class="page-scaler-wrapper">${p}</div>`).join('')}
+        <script>
+          function autoFitDocument() {
+            var baseWidth = 760;
+            var clientWidth = document.documentElement.clientWidth || window.innerWidth;
+            var wrappers = document.querySelectorAll('.page-scaler-wrapper');
+            for (var i = 0; i < wrappers.length; i++) {
+              var wrapper = wrappers[i];
+              var page = wrapper.querySelector('.page-container');
+              if (!page) continue;
+              if (clientWidth < 776) {
+                var scale = Math.min(1, Math.max(280, clientWidth - 12) / baseWidth);
+                page.style.transform = 'scale(' + scale + ')';
+                page.style.transformOrigin = 'top center';
+                wrapper.style.height = ((page.offsetHeight || 1080) * scale + 10) + 'px';
+              } else {
+                page.style.transform = 'none';
+                wrapper.style.height = 'auto';
+              }
+            }
+          }
+          window.addEventListener('load', autoFitDocument);
+          window.addEventListener('resize', autoFitDocument);
+          autoFitDocument(); setTimeout(autoFitDocument, 50); setTimeout(autoFitDocument, 300);
+          window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 500); });
+        </script>
+      </body>
+    </html>
+  `;
+
 export const printFullAdminClaimReport = (claim: any, memberProfile?: any) => {
   if (!claim) return;
   const tokenDisplay = claim.tokenNo ?? claim.serialNo ?? 'N/A';
@@ -2322,21 +2380,7 @@ export const printFullAdminClaimReport = (claim: any, memberProfile?: any) => {
     return;
   }
 
-  printWin.document.write(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>Full Admin Claim Report - #${tokenDisplay} - ${name}</title>
-        <style>
-          ${getCourtReportBaseStyles()}
-        </style>
-      </head>
-      <body onload="window.print();">
-        <div class="watermark">CONSIGNMENT ADVANCE STATEMENT</div>
-        ${renderPersonFullAdminClaimPage(claim, memberProfile, 1, 1)}
-      </body>
-    </html>
-  `);
+  printWin.document.write(adminPrintShell(`HCRS Internal Record - #${tokenDisplay} - ${name}`, [renderPersonFullAdminClaimPage(claim, memberProfile, 1, 1)]));
   printWin.document.close();
 };
 
@@ -2368,23 +2412,7 @@ export const printFullAdminComboReport = (primaryMember: any, memberClaims: any[
 
   const primeName = primaryMember?.name || cleanClaims[0]?.userName || 'Combo';
 
-  printWin.document.write(`
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <title>Full Admin Combo Report (${totalCount} Pages) - ${primeName}</title>
-        <style>
-          ${getCourtReportBaseStyles()}
-        </style>
-      </head>
-      <body onload="window.print();">
-        <div class="watermark">CONSIGNMENT ADVANCE STATEMENT</div>
-        ${cleanClaims.map((claim, idx) => {
-          return renderPersonFullAdminClaimPage(claim, primaryMember, idx + 1, totalCount);
-        }).join('')}
-      </body>
-    </html>
-  `);
+  printWin.document.write(adminPrintShell(`HCRS Internal Record (${totalCount} Pages) - ${primeName}`, cleanClaims.map((claim, idx) => renderPersonFullAdminClaimPage(claim, primaryMember, idx + 1, totalCount))));
   printWin.document.close();
 };
 
