@@ -4,7 +4,7 @@
  */
 
 /** Version id of the consent tick texts below. Bump when any tick text changes. */
-export const CONSENT_TEXT_VERSION = 'v5.1';
+export const CONSENT_TEXT_VERSION = 'v5.2';
 
 /** Consent ticks (Section 5). `declaration_true_correct` is the existing advocate-approved declaration tick. */
 export const CONSENT_TICKS = {
@@ -14,14 +14,14 @@ export const CONSENT_TICKS = {
     en: 'I agree that my details may be used to prepare this record and for company-appointed staff to verify them against company records.',
   },
   noAssurance: {
-    id: 'no_payment_assurance_not_court_document',
-    ml: 'ഈ ഫോം സമർപ്പിച്ചതുകൊണ്ട് പണം ലഭിക്കുമെന്ന് ഉറപ്പില്ലെന്നും ഇത് കോടതി രേഖയല്ലെന്നും മനസ്സിലാക്കുന്നു.',
-    en: 'I understand that submitting this form does not assure any payment and that this is not a court document.',
+    id: 'no_payment_assurance',
+    ml: 'ഈ ഫോം സമർപ്പിച്ചതുകൊണ്ട് പണം ലഭിക്കുമെന്ന് ഉറപ്പില്ലെന്ന് മനസ്സിലാക്കുന്നു.',
+    en: 'I understand that submitting this form does not assure any payment.',
   },
   authorise: {
     id: 'authorise_hcrs_submit_and_share_phone',
-    ml: 'ആവശ്യമെങ്കിൽ ഈ സ്റ്റേറ്റ്മെന്റ് എനിക്ക് വേണ്ടി Competent Authority, കോടതി, മറ്റ് ബന്ധപ്പെട്ട അധികാരികൾ എന്നിവർക്ക് സമർപ്പിക്കാൻ HCRS-നെ അധികാരപ്പെടുത്തുന്നു. അവർക്ക് എന്നെ നേരിട്ട് ബന്ധപ്പെടാൻ എന്റെ ഫോൺ നമ്പർ നൽകാനും സമ്മതിക്കുന്നു.',
-    en: 'If needed, I authorise HCRS to submit this statement on my behalf to the Competent Authority, court and other concerned authorities, and agree that my phone number may be given to them so they can contact me directly.',
+    ml: 'ഈ സ്റ്റേറ്റ്മെന്റ് കമ്പനിക്കോ Competent Authority-ക്കോ കോടതിക്കോ മറ്റ് ബന്ധപ്പെട്ട അധികാരികൾക്കോ മുമ്പാകെ ഉപയോഗിക്കുന്നതിനും, ആവശ്യമെങ്കിൽ എനിക്ക് വേണ്ടി HCRS സമർപ്പിക്കുന്നതിനും എനിക്ക് സമ്മതമാണ്. അവർക്ക് എന്നെ നേരിട്ട് ബന്ധപ്പെടാൻ എന്റെ ഫോൺ നമ്പർ നൽകാനും സമ്മതിക്കുന്നു.',
+    en: 'I consent to this statement being used before the Company, the Competent Authority, the Court or other concerned authorities, and to HCRS submitting it on my behalf if needed; my phone number may be given to them so they can contact me directly.',
   },
 } as const;
 export const HEALTH_CONSENT = {

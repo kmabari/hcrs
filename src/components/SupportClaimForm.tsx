@@ -3937,7 +3937,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           {/* Bottom Footer with Back to Dashboard */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 pb-8 w-full">
             <p className="text-xs text-slate-600 font-bold text-center sm:text-left">
-              ✓ ഇത് HCRS തയ്യാറാക്കുന്ന അംഗത്തിന്റെ സ്റ്റേറ്റ്മെന്റ് (facilitation രേഖ) ആണ്. കമ്പനി പരിശോധനയ്ക്കുള്ളതാണ്; ഇത് കോടതി രേഖയോ പണം ലഭിക്കുമെന്ന ഉറപ്പോ അല്ല.
+              ✓ ഇത് HCRS തയ്യാറാക്കുന്ന അംഗത്തിന്റെ സ്റ്റേറ്റ്മെന്റ് ആണ്. ഇത് കമ്പനിക്കോ Competent Authority-ക്കോ കോടതിക്കോ മുമ്പാകെ ഉപയോഗിക്കാൻ അംഗം സമ്മതം നൽകിയിട്ടുണ്ട്.
             </p>
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <Button

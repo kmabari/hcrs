@@ -995,7 +995,7 @@ export const renderPersonCourtClaimPage = (
           </div>
         </div>
         <div style="font-size: 7.5px; color: #334155; margin-top: 3px; line-height: 1.25; text-align: center;">
-          Any amount, if paid, shall be paid only to the member's own bank account. &nbsp;•&nbsp; This is a facilitation record prepared by HCRS. It is not a court document, not a guarantee of payment, and creates no new liability.
+          Any amount, if paid, shall be paid only to the member's own bank account. &nbsp;•&nbsp; Prepared by HCRS with the member's consent for use before the Company, the Competent Authority or the Court. Not a guarantee of payment; creates no new liability.
         </div>
       </div>
     </div>
