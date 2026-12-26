@@ -6,6 +6,11 @@ import { sanitizeMemberAddress } from './utils';
 import { toast } from 'sonner';
 import { fmtDate, fmtDateTime, fmtNum } from './format';
 
+// Wording for the company verification block. Placeholder until the company's advocate finalises it.
+export const VERIFICATION_NOTE = 'Verified against company records as available on 07.12.2023, without prejudice to the rights and contentions of the company in pending proceedings.';
+import { districtName as geoDistrictName, normalizeConstituency } from './geo';
+import { familyOrder, relationLabelOf } from './familySlots';
+
 export const formatClaimDateTime = (ts: any): string => {
   // v5: always DD/MM/YYYY, hh:mm AM/PM; never "[object Object]" (handles JSON `_seconds` timestamps too)
   if (!ts) return fmtDateTime(new Date());
@@ -722,7 +727,7 @@ export const getCourtReportBaseStyles = (): string => `
   .fx-box.fx-gap { margin-right: 8px; }
   .fx-hint { font-size: 8px; color: #64748b; margin-top: 1px; }
   .fx-orange-rule { height: 4px; width: 33%; background: #f0952b; border-radius: 2px; margin: 3px 0 6px; }
-  .fx-amount { display: flex; align-items: center; gap: 10px; border: 1.5px solid #94a3b8; border-radius: 8px; padding: 7px 12px; margin-bottom: 5px; }
+  .fx-amount { display: flex; align-items: center; gap: 10px; border: 1.5px solid #94a3b8; border-radius: 8px; padding: 3px 12px; margin-bottom: 3px; }
   .fx-amount-label { flex: 1; font-size: 12px; font-weight: 900; }
   .fx-rs { font-size: 18px; font-weight: 900; color: #0b3a66; }
   .fx-amount-blue { background: #eef5fc; } .fx-amount-blue .fx-amount-label { color: #0070b3; }
@@ -777,11 +782,12 @@ export const renderPersonCourtClaimPage = (
   // For Self, the current profile is authoritative; family claims retain their own saved location.
   const distCode = isSelf ? (mainDist || ownDist) : (ownDist || mainDist);
   const districtObj = DISTRICTS.find(d => d.code === distCode);
-  const districtName = districtObj?.name || distCode || 'Kerala';
+  const districtName = districtObj?.name || (distCode ? geoDistrictName(distCode) : '') || 'Kerala';
 
   const ownConsti = claim.userConstituency || claim.constituency;
   const mainConsti = userProf?.assemblyConstituency || userProf?.constituency;
-  const asslyName = isSelf ? (mainConsti || ownConsti || 'N/A') : (ownConsti || mainConsti || 'N/A');
+  const asslyNameRaw = isSelf ? (mainConsti || ownConsti || '') : (ownConsti || mainConsti || '');
+  const asslyName = asslyNameRaw ? (normalizeConstituency(asslyNameRaw, distCode) || asslyNameRaw) : 'N/A';
 
   // Residential address: must come from claimant address or synced main claimant address only.
   // Never use HCRS text or membership status.
@@ -867,6 +873,17 @@ export const renderPersonCourtClaimPage = (
   const addrText = fxEsc(addressStr ? fullAddress : '');
   const placeText = fxEsc(claim.place || claim.declarationPlace || userProf?.place || '');
   const cvOn = !!cv;
+  // v5 consent record: new forms carry consentRecord; older forms rely on the HCRS membership consent (nothing written to DB).
+  const consentRec: any = claim.consentRecord || (Array.isArray(claim.consentHistory) && claim.consentHistory.length ? claim.consentHistory[claim.consentHistory.length - 1] : null);
+  const consentLine = consentRec
+    ? fxEsc(`Consent recorded online: ${fmtDateTime(consentRec.acceptedAt) || '-'} • Consent text ${consentRec.version || ''}${consentRec.filledBy ? ' • Filled by: ' + consentRec.filledBy : ''}`)
+    : `Form submitted: ${fxEsc(fmtDate(claim.createdAt) || '-')} • അധിക നിബന്ധനകൾ: HCRS അംഗത്വ സമ്മതം പ്രകാരം`;
+  // Family forms: say whose household this belongs to and the relation.
+  const relText = String(claim.relationLabel || claim.relation || '').trim();
+  const mainName = String(userProf?.name || '').trim();
+  const familyLine = !isSelf
+    ? `<div style="font-size: 9px; font-weight: 800; color: #0f172a; margin: 1px 0 2px;">MAIN MEMBER: ${fxEsc(mainName || '-')}${primaryMobile ? ' (' + fxEsc(primaryMobile) + ')' : ''} &nbsp;•&nbsp; RELATION: ${fxEsc(relText || '-')}</div>`
+    : '';
   const cvNum = (n: any) => (cv && Number.isFinite(Number(n))) ? String(Math.round(Number(n))) : '';
   const cvTick = (on: boolean) => `<i class="fx-check${on ? ' on' : ''}">${on ? '✓' : ''}</i>`;
   const auditParts = cv?.auditDate ? String(cv.auditDate).split('-') : [];
@@ -878,8 +895,8 @@ export const renderPersonCourtClaimPage = (
         <div class="fx-topbar"><b></b><b></b><b></b><b></b></div>
         <div class="fx-head">
           <div class="fx-head-main">
-            <div class="fx-org">HIGHRICH ONLINE SHOPPE PVT. LTD.</div>
-            <div class="fx-meta"><b>CIN: U51909KL2019PTC060087 &nbsp;•&nbsp; COMPANY PAN: AABCH7706C &nbsp;•&nbsp; Reg. Office: TC9/3702/014, 2nd Floor,</b><br/>Kanimangalam Tower, Valapad, Thrissur - 680567, Kerala, India</div>
+            <div class="fx-org">HIGHRICH COMMUNITY REVIVAL SOCIETY</div>
+            <div class="fx-meta"><b>Registered Society, Thrissur &nbsp;•&nbsp; www.hcrs.in &nbsp;•&nbsp; Member Statement – Facilitation Record</b><br/>Prepared by HCRS for verification by Highrich Online Shoppe Pvt. Ltd. against its own records</div>
             <div class="fx-title">MEMBER STATEMENT &amp; VERIFICATION FORM</div>
           </div>
           <div class="fx-head-date">
@@ -889,16 +906,17 @@ export const renderPersonCourtClaimPage = (
           </div>
         </div>
         <div class="fx-to">TO: THE MANAGEMENT OF HIGHRICH ONLINE SHOPPE PVT. LTD.</div>
+        ${familyLine}
 
         <div class="fx-sec fx-sec-blue">1. CUSTOMER INFORMATION</div>
         <div class="fx-card fx-card-cyan fx-info">
           <div class="fx-info-left">
             <div class="fx-label">CUSTOMER / DECLARANT NAME:</div>
-            <div class="fx-lines fx-lines-2">${nameText}</div>
+            <div class="fx-lines fx-lines-1">${nameText}</div>
             <div class="fx-label">DISTRICT &amp; ASSEMBLY CONSTITUENCY:</div>
             <div class="fx-lines fx-lines-1">${distText}</div>
             <div class="fx-label">FULL RESIDENTIAL ADDRESS:</div>
-            <div class="fx-lines fx-lines-3">${addrText}</div>
+            <div class="fx-lines fx-lines-2">${addrText}</div>
           </div>
           <div class="fx-info-right">
             <div class="fx-label">REGISTERED MOBILE NUMBER</div>
@@ -925,11 +943,13 @@ export const renderPersonCourtClaimPage = (
           <div class="fx-decl-foot">
             <div class="fx-decl-left">
               <div class="fx-confirm">${cvTick(true)} <span>CONDITIONS CONFIRMED &amp; VERIFIED</span></div>
+              <div class="fx-consent" style="font-size: 8.5px; font-weight: 700; color: #334155; margin-top: 2px;">${consentLine}</div>
               <div class="fx-datepl"><span class="fx-label">DATE:</span> <b>${stmtParts[0] ? stmtDateText : 'DD &nbsp;/&nbsp; MM &nbsp;/&nbsp; YYYY'}</b> <span class="fx-label" style="margin-left: 18px;">PLACE:</span> <span class="fx-underline">${placeText}</span></div>
             </div>
             <div class="fx-decl-sig">
               <div class="fx-label">CUSTOMER / DECLARANT SIGNATURE</div>
-              <div class="fx-sigline"><span>${nameText}</span></div>
+              <div class="fx-sigline"><span></span></div>
+              <div style="font-size: 8.5px; font-weight: 700; color: #334155; text-align: right; margin-top: 2px;">(${nameText || 'Name'})</div>
             </div>
           </div>
         </div>
@@ -939,15 +959,16 @@ export const renderPersonCourtClaimPage = (
           <div class="fx-orange-bar"></div>
           <div class="fx-vgrid">
             <div class="fx-vrow"><span class="fx-label">1. ADVANCE AMOUNT:</span>${fxBoxes(cvNum(cv?.advanceAmount), 10, { align: 'right', size: 'sm' })}</div>
-            <div class="fx-vrow"><span class="fx-label">3. FINAL NET BALANCE PAYABLE:</span>${fxBoxes(cvNum(cv?.finalNetBalance), 10, { align: 'right', size: 'sm' })}</div>
+            <div class="fx-vrow"><span class="fx-label">3. BALANCE AS PER COMPANY RECORDS:</span>${fxBoxes(cvNum(cv?.finalNetBalance), 10, { align: 'right', size: 'sm' })}</div>
             <div class="fx-vrow"><span class="fx-label">2. VERIFIED AMOUNT RECEIVED:</span>${fxBoxes(cvNum(cv?.returnReceived), 10, { align: 'right', size: 'sm' })}</div>
             <div class="fx-vrow"><span class="fx-label">4. BANK LEDGER FOLIO / UTR:</span>${fxBoxes(cv && cv.bankRef ? String(cv.bankRef) : '', 12, { size: 'sm' })}</div>
           </div>
           <div class="fx-checks">
             <span>${cvTick(cvOn)} RECORDS VERIFIED</span>
             <span>${cvTick(cvOn)} ACCOUNTS RECONCILED</span>
-            <span>${cvTick(cvOn)} PASSED FOR SETTLEMENT</span>
+            <span>${cvTick(cvOn)} VERIFIED WITH COMPANY RECORDS</span>
           </div>
+          <div style="font-size: 8.5px; font-weight: 700; color: #1e293b; margin: 4px 0 2px; font-style: italic;">${fxEsc(VERIFICATION_NOTE)}</div>
           <div class="fx-sigs">
             <div class="fx-sigbox fx-sigbox-blue">
               <div class="fx-sig-title">AUDITED &amp; RECONCILED BY</div>
@@ -961,6 +982,9 @@ export const renderPersonCourtClaimPage = (
               <div class="fx-auth">AUTHORIZED SIGNATORY</div>
             </div>
           </div>
+        </div>
+        <div style="font-size: 7.5px; color: #334155; margin-top: 3px; line-height: 1.25; text-align: center;">
+          Any amount, if paid, shall be paid only to the member's own bank account. &nbsp;•&nbsp; This is a facilitation record prepared by HCRS. It is not a court document, not a guarantee of payment, and creates no new liability.
         </div>
       </div>
     </div>
@@ -983,11 +1007,12 @@ export const renderPersonFullAdminClaimPage = (
   const mainDist = userProf?.district || userProf?.userDistrict;
   const distCode = ownDist || mainDist;
   const districtObj = DISTRICTS.find(d => d.code === distCode);
-  const districtName = districtObj?.name || distCode || 'Kerala';
+  const districtName = districtObj?.name || (distCode ? geoDistrictName(distCode) : '') || 'Kerala';
 
   const ownConsti = claim.userConstituency || claim.constituency;
   const mainConsti = userProf?.assemblyConstituency || userProf?.constituency;
-  const asslyName = ownConsti || mainConsti || 'N/A';
+  const asslyNameRaw = ownConsti || mainConsti || '';
+  const asslyName = asslyNameRaw ? (normalizeConstituency(asslyNameRaw, distCode) || asslyNameRaw) : 'N/A';
 
   // Residential address: must come from claimant address or synced main claimant address only.
   // Never use HCRS text or membership status.
@@ -1099,7 +1124,7 @@ export const renderPersonFullAdminClaimPage = (
             </div>
             <div>
               <span class="meta-label">Relationship in Combo</span>
-              <span class="meta-val" style="color: #be185d; font-size: 11.5px;">${claim.relation || 'Self'}</span>
+              <span class="meta-val" style="color: #be185d; font-size: 11.5px;">${relationLabelOf(claim, 'en')}</span>
             </div>
             <div>
               <span class="meta-label">Mobile Number</span>
@@ -1446,12 +1471,13 @@ export const getCourtComboHtml = (primaryMember: any, memberClaims: any[]): stri
   if (!memberClaims || memberClaims.length === 0) return '';
   const uniqueMap = new Map<string, any>();
   for (const c of memberClaims) {
-    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}`;
+    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}_${c.childSlot || ''}`;
     if (!uniqueMap.has(key)) {
       uniqueMap.set(key, c);
     }
   }
-  const cleanClaims = Array.from(uniqueMap.values());
+  // v5 order: Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+  const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
 
   return `<!DOCTYPE html>
@@ -1719,12 +1745,13 @@ export const printCourtComboReport = (primaryMember: any, memberClaims: any[]) =
   // Deduplicate
   const uniqueMap = new Map<string, any>();
   for (const c of memberClaims) {
-    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}`;
+    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}_${c.childSlot || ''}`;
     if (!uniqueMap.has(key)) {
       uniqueMap.set(key, c);
     }
   }
-  const cleanClaims = Array.from(uniqueMap.values());
+  // v5 order: Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+  const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
 
   const printWin = window.open('', '_blank');
@@ -1937,12 +1964,13 @@ export const generateCourtComboPdf = async (primaryMember: any, memberClaims: an
   const uniqueMap = new Map<string, any>();
   for (const c of claimsList) {
     if (!c) continue;
-    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}`;
+    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}_${c.childSlot || ''}`;
     if (!uniqueMap.has(key)) {
       uniqueMap.set(key, c);
     }
   }
-  const cleanClaims = Array.from(uniqueMap.values());
+  // v5 order: Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+  const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   if (cleanClaims.length === 0) {
     throw new Error('No valid claim records to render in PDF');
   }
@@ -2108,33 +2136,15 @@ export const downloadCourtComboPdf = async (primaryMember: any, memberClaims: an
       throw new Error('Generated PDF blob is empty');
     }
 
-    // 2. Direct blob trigger to guarantee native download across all devices
+    // 2. Single plain download. (Old code opened target="_blank" and fired three triggers;
+    //    on Android in-app browsers / Firefox that showed an empty about:blank page.)
     const blobUrl = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement('a');
     downloadAnchor.href = blobUrl;
     downloadAnchor.download = fileName;
-    downloadAnchor.target = '_blank';
-    downloadAnchor.rel = 'noopener noreferrer';
     downloadAnchor.style.display = 'none';
     document.body.appendChild(downloadAnchor);
-
-    // Dispatch real click event for full browser compatibility
-    const clickEvt = new MouseEvent('click', {
-      bubbles: true,
-      cancelable: true,
-      view: window
-    });
-    downloadAnchor.dispatchEvent(clickEvt);
     downloadAnchor.click();
-
-    // Also trigger jsPDF built-in save as secondary guarantee where available
-    try {
-      if (typeof pdf.save === 'function') {
-        pdf.save(fileName);
-      }
-    } catch {
-      // Ignore if pdf.save is redundant with anchor click
-    }
 
     // Clean up without revoking URL too early
     setTimeout(() => {
@@ -2272,12 +2282,13 @@ export const printFullAdminComboReport = (primaryMember: any, memberClaims: any[
 
   const uniqueMap = new Map<string, any>();
   for (const c of memberClaims) {
-    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}`;
+    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}_${c.childSlot || ''}`;
     if (!uniqueMap.has(key)) {
       uniqueMap.set(key, c);
     }
   }
-  const cleanClaims = Array.from(uniqueMap.values());
+  // v5 order: Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+  const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
 
   const printWin = window.open('', '_blank');
@@ -2318,12 +2329,13 @@ export const generateFullAdminComboPdf = async (primaryMember: any, memberClaims
 
   const uniqueMap = new Map<string, any>();
   for (const c of memberClaims) {
-    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}`;
+    const key = c.id || `${c.userMobile || ''}_${c.userName || ''}_${c.highrichId || ''}_${c.relation || ''}_${c.childSlot || ''}`;
     if (!uniqueMap.has(key)) {
       uniqueMap.set(key, c);
     }
   }
-  const cleanClaims = Array.from(uniqueMap.values());
+  // v5 order: Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+  const cleanClaims = Array.from(uniqueMap.values()).sort((a: any, b: any) => familyOrder(a) - familyOrder(b));
   const totalCount = cleanClaims.length;
   const primeName = primaryMember?.name || cleanClaims[0]?.userName || 'Admin_Record';
   const safeName = primeName.replace(/[^a-zA-Z0-9]/g, '_');

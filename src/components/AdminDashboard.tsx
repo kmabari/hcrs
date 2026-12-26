@@ -7,6 +7,8 @@ import ClaimVerifyDialog from './ClaimVerifyDialog';
 import RecordsAuditPanel from './RecordsAuditPanel';
 import ExtraLoginsPanel from './ExtraLoginsPanel';
 import ClaimMobileConflictsPanel from './ClaimMobileConflictsPanel';
+import ClaimGeoIssuesPanel from './ClaimGeoIssuesPanel';
+import { familyOrder, relationLabelOf } from '../lib/familySlots';
 import RenewalPaymentsReport from './RenewalPaymentsReport';
 import { isMainAdminAccount } from '../lib/adminAccess';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
@@ -2299,6 +2301,8 @@ export default function AdminDashboard({
     }
 
     // Include groups with more than 1 claim OR any group containing a claim with non-Self relation / isCombo
+    // v5: members of a household listed Self, Spouse, Parent, Son 1, Son 2, Daughter 1, Daughter 2
+    groups.forEach(grp => grp.claims.sort((a: any, b: any) => familyOrder(a) - familyOrder(b)));
     return groups
       .filter(grp => grp.claims.length > 1 || grp.claims.some(c => isComboClaim(c, actualClaims)))
       .sort((a, b) => b.totalPending - a.totalPending);
@@ -2571,7 +2575,7 @@ export default function AdminDashboard({
         'Firestore Claim ID': claim.id || '',
         'Claim Token': claim.tokenNo || claim.serialNo || '',
         'Member Name': claim.userName || member?.name || '',
-        'Relation': claim.relationLabel || claim.relation || 'Self',
+        'Relation': relationLabelOf(claim, 'en'),
         'Mobile Number': claim.userMobile || member?.mobile || '',
         'Member ID': claim.membershipId || member?.membershipId || '',
         'Highrich ID': claim.highrichId || member?.highrichId || '',
@@ -4417,9 +4421,9 @@ export default function AdminDashboard({
                                       <div>
                                         <div className="flex items-center gap-1.5 flex-wrap">
                                           <p className="font-extrabold text-xs text-slate-800">{c.userName || 'N/A'}</p>
-                                          {c.relationLabel && c.relation !== 'Self' && (
+                                          {c.relation && c.relation !== 'Self' && (
                                             <span className="text-[9px] font-bold px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded border border-blue-200/60">
-                                              {c.relationLabel}
+                                              {relationLabelOf(c)}
                                             </span>
                                           )}
                                           {(c.membershipId?.toUpperCase().includes('-LIFE-') || c.membershipId?.toUpperCase().includes('-LM-') || memberObj?.membership_type === 'LIFE_MEMBER' || (memberObj as any)?.isLifeMember) && (
@@ -4862,7 +4866,7 @@ export default function AdminDashboard({
 
             {activeTab === 'district_quota' && <DistrictAdminLinks />}
             {activeTab === 'claim_verify' && <><ClaimDiagnose /><ClaimVerifierAccounts /><ClaimVerificationPanel officerName="HCRS Admin" /></>}
-            {activeTab === 'records_audit' && <><ExtraLoginsPanel /><ClaimMobileConflictsPanel /><RecordsAuditPanel members={members} adminEmails={[...MAIN_ADMINS, ...SECOND_ADMINS]} getStatus={getEffectiveMemberStatus} /></>}
+            {activeTab === 'records_audit' && <><ExtraLoginsPanel /><ClaimMobileConflictsPanel /><ClaimGeoIssuesPanel /><RecordsAuditPanel members={members} adminEmails={[...MAIN_ADMINS, ...SECOND_ADMINS]} getStatus={getEffectiveMemberStatus} /></>}
             {activeTab === 'district_quota' && (
               <DistrictQuotaManager
                 districtQuotas={districtQuotas}

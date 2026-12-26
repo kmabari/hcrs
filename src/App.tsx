@@ -1,4 +1,5 @@
 import { isMainAdminAccount, getDistrictAdminDistrict } from './lib/adminAccess';
+import { MAX_FORMS, isChildRelation, relationLabelOf, familyOrder, childSlotFormNo, childSlotOf } from './lib/familySlots';
 import { authenticatedFetch } from './lib/authenticatedFetch';
 import { useState, useEffect, useCallback, lazy, Suspense, useRef } from 'react';
 import LandingPage from './components/LandingPage';
@@ -4284,12 +4285,12 @@ export default function App() {
                     <>
                       {/* Dynamic Progress Color Banner: Main FINANCIAL VERIFICATION FORM Button */}
                       {(() => {
-                        const count = submittedClaimsCount; // 0 to 4
-                        const isRed = count <= 1; // 0/4 or 1/4 -> Red / urgent / incomplete
-                        const isOrange = count === 2 || count === 3; // 2/4 or 3/4 -> Orange / partially completed
-                        const isGreen = count >= 4; // 4/4 -> Green / completed
+                        const count = submittedClaimsCount; // 0 to 7 (Self + up to 6 family members; family forms are optional)
+                        const isRed = count === 0; // nothing submitted yet
+                        const isOrange = false;
+                        const isGreen = count >= 1; // own form submitted; family forms optional
 
-                        const statusBadge = `${Math.min(count, 4)}/4 Complete`;
+                        const statusBadge = `${Math.min(count, MAX_FORMS)}/${MAX_FORMS} ഫോം`;
                         // (debug line rendered below when ?claimdebug is in the URL)
 
                         // Button colors:
@@ -4366,9 +4367,9 @@ export default function App() {
                               {count === 0 ? (
                                 'കുടുംബാംഗങ്ങളുടെ ഫിനാൻഷ്യൽ വെരിഫിക്കേഷൻ ഫോം സമർപ്പിക്കാൻ മുകളിലെ ബട്ടൺ ക്ലിക്ക് ചെയ്യുക (പരമാവധി 4 അംഗങ്ങൾ).'
                               ) : isGreen ? (
-                                '✓ കുടുംബത്തിലെ 4 അംഗങ്ങളുടെയും ഫോമുകൾ പൂർണ്ണമായി സമർപ്പിച്ചു. വിവരങ്ങൾ പരിശോധിക്കാൻ മുകളിലെ ബട്ടൺ ക്ലിക്ക് ചെയ്യാം.'
+                                '✓ ഫോം സമർപ്പിച്ചു. വിവരങ്ങൾ പരിശോധിക്കാൻ മുകളിലെ ബട്ടൺ ക്ലിക്ക് ചെയ്യാം.'
                               ) : (
-                                `✓ ${count}/4 ഫോം സമർപ്പിച്ചു. ബാക്കി ${4 - count} കുടുംബാംഗങ്ങളുടെ ഫോം കൂടി ചേർക്കാം.`
+                                `✓ ${count}/${MAX_FORMS} ഫോം സമർപ്പിച്ചു. കുടുംബാംഗങ്ങൾ ഉണ്ടെങ്കിൽ ${MAX_FORMS - count} ഫോം കൂടി ചേർക്കാം.`
                               )}
                             </p>
 
@@ -4569,8 +4570,7 @@ export default function App() {
                                     claim.relation === 'Self' ? 'സ്വന്തം' :
                                     claim.relation === 'Mother' ? 'അമ്മ' :
                                     claim.relation === 'Father' ? 'അച്ഛൻ' :
-                                    claim.relation === 'Son' ? 'മകൻ' :
-                                    claim.relation === 'Daughter' ? 'മകൾ' :
+                                    isChildRelation(claim.relation) ? relationLabelOf(claim, 'ml') :
                                     claim.relation === 'Wife' ? 'ഭാര്യ' :
                                     claim.relation === 'Husband' ? 'ഭർത്താവ്' : (claim.relation || `പേജ് ${idx + 1}`);
                                   return (
@@ -4641,15 +4641,13 @@ export default function App() {
                             <h4 className="text-xs sm:text-sm font-black uppercase tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 sm:gap-2 flex-wrap">
                               <span>കുടുംബാംഗങ്ങളുടെ ക്ലെയിം ഫോമുകൾ</span>
                               <Badge className={`text-[9.5px] sm:text-[10px] font-black uppercase px-2 py-0.5 tracking-wider ${
-                                userSubmittedClaims.length === 4
+                                userSubmittedClaims.length >= 1
                                   ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
                                   : userSubmittedClaims.length > 0
                                   ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
                                   : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                               }`}>
-                                {userSubmittedClaims.length === 4
-                                  ? '4/4 Complete ✅'
-                                  : `${userSubmittedClaims.length}/4 Complete`}
+                                {`${userSubmittedClaims.length}/${MAX_FORMS} ഫോം`}
                               </Badge>
                             </h4>
                             <p className="text-[9.5px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -4684,14 +4682,14 @@ export default function App() {
                               </Button>
                             </>
                           )}
-                          {userSubmittedClaims.length > 0 && userSubmittedClaims.length < 4 && (
+                          {userSubmittedClaims.length > 0 && userSubmittedClaims.length < MAX_FORMS && (
                             <Button
                               size="sm"
                               onClick={() => setView('support')}
                               className="min-h-[36px] sm:h-9 py-1.5 sm:py-0 px-3 rounded-xl font-black bg-[#003366] hover:bg-[#002244] text-white text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-xs cursor-pointer border border-blue-400/30 w-full sm:w-auto whitespace-normal break-words max-w-full text-center"
                             >
                               <Plus className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                              <span>ചേർക്കുക ({4 - userSubmittedClaims.length} ബാക്കി)</span>
+                              <span>ചേർക്കുക ({MAX_FORMS - userSubmittedClaims.length} ബാക്കി)</span>
                             </Button>
                           )}
                         </div>
@@ -4982,17 +4980,18 @@ export default function App() {
                             );
                           })()}
 
-                          {/* Slot 4: Child */}
+                          {/* Slots 4–7: Children (Son 1, Son 2, Daughter 1, Daughter 2) — one card per submitted child, or one empty card */}
                           {(() => {
-                            const claim = userSubmittedClaims.find(c => ['Son', 'Daughter', 'Child'].includes(c.relation));
+                            const kids = userSubmittedClaims.filter(c => isChildRelation(c.relation)).sort((a, b) => familyOrder(a) - familyOrder(b));
+                            return (kids.length ? kids : [null]).map((claim: any, kidIdx: number) => {
                             const isSubmitted = !!claim;
-                            const relLabel = claim?.relation === 'Daughter' ? 'മകൾ (Daughter)' : claim?.relation === 'Son' ? 'മകൻ (Son)' : 'മകൻ/മകൾ (Child)';
+                            const relLabel = claim ? relationLabelOf(claim) : 'മക്കൾ (Children)';
                             const claimantName = claim?.claimantName || claim?.childName || claim?.userName || claim?.name;
                             const token = claim?.tokenNo || claim?.serialNo;
                             const pending = claim ? Number(claim.totalPending) || 0 : 0;
 
                             return (
-                              <div className={`p-3 sm:p-3.5 rounded-xl border transition-all ${
+                              <div key={claim?.id || `kid-${kidIdx}`} className={`p-3 sm:p-3.5 rounded-xl border transition-all ${
                                 isSubmitted
                                   ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60'
                                   : 'bg-slate-50 dark:bg-slate-800/40 border-dashed border-slate-300 dark:border-slate-700'
@@ -5002,12 +5001,12 @@ export default function App() {
                                     <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
                                       isSubmitted ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
                                     }`}>
-                                      4
+                                      {claim ? childSlotFormNo(childSlotOf(claim)) : '4–7'}
                                     </div>
                                     <div className="min-w-0">
                                       <div className="flex items-center gap-1.5 flex-wrap">
                                         <span className="text-xs font-black text-slate-900 dark:text-white">
-                                          {isSubmitted ? relLabel : 'മകൻ / മകൾ (Child)'}
+                                          {isSubmitted ? relLabel : 'മക്കൾ – മകൻ 1/2, മകൾ 1/2 (Children)'}
                                         </span>
                                         {isSubmitted ? (
                                           <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-[9px] font-black px-1.5 py-0.2">
@@ -5075,17 +5074,18 @@ export default function App() {
                                 )}
                               </div>
                             );
+                            });
                           })()}
                         </div>
 
                         {/* Action Buttons & Guidance */}
                         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
                           <p className="text-[10.5px] sm:text-[11px] text-slate-600 dark:text-slate-400 font-semibold leading-relaxed">
-                            {userSubmittedClaims.length === 4
-                              ? '✓ ഒരു കുടുംബത്തിലെ പരമാവധി 4 ക്ലെയിമുകളും വിജയകരമായി രേഖപ്പെടുത്തിയിട്ടുണ്ട്.'
+                            {userSubmittedClaims.length >= MAX_FORMS
+                              ? '✓ ഒരു കുടുംബത്തിലെ പരമാവധി 7 ഫോമുകളും വിജയകരമായി രേഖപ്പെടുത്തിയിട്ടുണ്ട്.'
                               : userSubmittedClaims.length > 0
-                              ? `✓ ${userSubmittedClaims.length} ക്ലെയിം സമർപ്പിച്ചു. ഇനിയും ${4 - userSubmittedClaims.length} കുടുംബാംഗങ്ങളുടെ ഫോമുകൾ കൂടി ചേർക്കാവുന്നതാണ്.`
-                              : '✓ കുടുംബത്തിലെ 4 അംഗങ്ങളുടെ വരെ ക്ലെയിം വിവരങ്ങൾ ഓരോരുത്തർക്കും പ്രത്യേകമായി ഇതിലൂടെ സമർപ്പിക്കാം.'}
+                              ? `✓ ${userSubmittedClaims.length} ക്ലെയിം സമർപ്പിച്ചു. ഇനിയും ${MAX_FORMS - userSubmittedClaims.length} കുടുംബാംഗങ്ങളുടെ ഫോമുകൾ കൂടി ചേർക്കാവുന്നതാണ്.`
+                              : '✓ കുടുംബത്തിലെ 7 അംഗങ്ങളുടെ വരെ ക്ലെയിം വിവരങ്ങൾ ഓരോരുത്തർക്കും പ്രത്യേകമായി ഇതിലൂടെ സമർപ്പിക്കാം.'}
                           </p>
 
                           {userSubmittedClaims.length === 0 ? (
@@ -5096,13 +5096,13 @@ export default function App() {
                               <FileText className="w-4 h-4 text-amber-300" />
                               <span>സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം പൂരിപ്പിക്കുക</span>
                             </Button>
-                          ) : userSubmittedClaims.length < 4 ? (
+                          ) : userSubmittedClaims.length < MAX_FORMS ? (
                             <Button
                               onClick={() => setView('support')}
                               className="h-10 sm:h-11 px-4 sm:px-5 rounded-xl font-black bg-[#003366] hover:bg-[#002244] text-white text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
                             >
                               <Plus className="w-4 h-4 text-amber-300" />
-                              <span>ബാക്കി ഫോമുകൾ ചേർക്കുക ({4 - userSubmittedClaims.length}/4)</span>
+                              <span>ബാക്കി ഫോമുകൾ ചേർക്കുക ({MAX_FORMS - userSubmittedClaims.length}/{MAX_FORMS})</span>
                             </Button>
                           ) : (
                             <Button
@@ -5180,7 +5180,7 @@ export default function App() {
                         <div className="space-y-2 pt-1">
                           <div className="flex items-center justify-between">
                             <p className="text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300">
-                              വ്യക്തിഗത സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ ({userSubmittedClaims.length}/4 Forms)
+                              വ്യക്തിഗത സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ ({userSubmittedClaims.length}/{MAX_FORMS} Forms)
                             </p>
                             <span className="text-[9px] text-slate-300 font-bold">
                               Serial Token & Breakdown
@@ -5304,8 +5304,7 @@ export default function App() {
                  activeClaim.relation === 'Husband' ? 'Husband (ഭർത്താവ്)' :
                  activeClaim.relation === 'Father' ? 'Father (പിതാവ്)' :
                  activeClaim.relation === 'Mother' ? 'Mother (മാതാവ്)' :
-                 activeClaim.relation === 'Son' ? 'Son (മകൻ)' :
-                 activeClaim.relation === 'Daughter' ? 'Daughter (മകൾ)' : (activeClaim.relation || 'Claimant'))
+                 isChildRelation(activeClaim.relation) ? relationLabelOf(activeClaim) : (activeClaim.relation || 'Claimant'))
               : `All Family Members (${userSubmittedClaims.length})`;
 
             return (
@@ -5390,8 +5389,7 @@ export default function App() {
                           claimItem.relation === 'Husband' ? 'Husband' :
                           claimItem.relation === 'Father' ? 'Father' :
                           claimItem.relation === 'Mother' ? 'Mother' :
-                          claimItem.relation === 'Son' ? 'Son' :
-                          claimItem.relation === 'Daughter' ? 'Daughter' : (claimItem.relation || 'Member');
+                          isChildRelation(claimItem.relation) ? relationLabelOf(claimItem, 'en') : (claimItem.relation || 'Member');
                         const isSelected = previewModalClaimIndex === cIdx;
                         return (
                           <button
