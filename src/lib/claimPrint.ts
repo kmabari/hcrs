@@ -1098,13 +1098,13 @@ export const renderPersonFullAdminClaimPage = (
         <table class="header-table">
           <tr>
             <td style="vertical-align: top;">
-              <div class="org-title">HIGHRICH ONLINE SHOPPE PVT. LTD.</div>
+              <div class="org-title">HIGHRICH COMMUNITY REVIVAL SOCIETY</div>
               <div class="org-sub-meta">
-                <span>CIN: U51909KL2019PTC060087</span> • 
-                <span style="font-weight: 800; color: #003366;">COMPANY PAN: AABCH77066C</span> • 
-                <span>Reg. Office: TC9/3702/014, 2nd Floor, Kanimangalam Tower, Valapad, Thrissur - 680567, Kerala, India</span>
+                <span>Registered Society, Thrissur</span> • 
+                <span style="font-weight: 800; color: #003366;">www.hcrs.in</span> • 
+                <span>HCRS internal record – member statement &amp; follow-up details</span>
               </div>
-              <div class="doc-tag" style="background: #003366; margin-top: 4px;">CONSIGNMENT ADVANCE FINANCIAL STATEMENT & VERIFICATION RECORD</div>
+              <div class="doc-tag" style="background: #003366; margin-top: 4px;">MEMBER STATEMENT – HCRS INTERNAL RECORD</div>
             </td>
             <td style="vertical-align: top; text-align: right; width: 195px;">
               <div style="font-size: 8px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px;">ADMIN REF</div>
@@ -1119,7 +1119,7 @@ export const renderPersonFullAdminClaimPage = (
 
         <!-- Target Authority / Management Line (Cleanly positioned below divider) -->
         <div style="font-size: 8.5px; color: #003366; font-weight: 800; margin-top: 4px; margin-bottom: 6px; padding: 3px 8px; background: #f8fafc; border-left: 2px solid #003366; border-radius: 3px; line-height: 1.4;">
-          TO: THE MANAGEMENT & LEGAL COUNSELS / ADVOCATES OF HIGHRICH ONLINE SHOPPE PVT. LTD. & BEFORE THE HON'BLE COURT
+          FOR HCRS COMMITTEE USE • Prepared by HCRS from the member's statement, for follow-up and for verification by Highrich Online Shoppe Pvt. Ltd. against its own records
         </div>
 
         <!-- Member & Administrative Profile -->
