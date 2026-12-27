@@ -15,9 +15,11 @@ import { getReceiptPaymentKey } from '../lib/paymentReceiptInvariants';
 
 interface PaymentReceiptsProps {
   user: UserProfile;
+  /** 'compact' renders a slim list for coloured dashboard cards (same data, same receipt modal). */
+  variant?: 'default' | 'compact';
 }
 
-export default function PaymentReceipts({ user }: PaymentReceiptsProps) {
+export default function PaymentReceipts({ user, variant = 'default' }: PaymentReceiptsProps) {
   const [receipts, setReceipts] = useState<PaymentReceipt[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentReceipt | null>(null);
@@ -422,8 +424,42 @@ export default function PaymentReceipts({ user }: PaymentReceiptsProps) {
     }
   };
 
+  const isCompact = variant === 'compact';
+
+  const compactList = (
+    <div className="space-y-2">
+      <p className="text-xs font-black" style={{ color: '#CECBF6' }}>പേയ്‌മെന്റ് രസീതുകൾ</p>
+      {loading ? (
+        <p className="text-xs font-bold py-2" style={{ color: '#CECBF6' }}>രസീതുകൾ ലോഡ് ചെയ്യുന്നു...</p>
+      ) : receipts.length === 0 ? (
+        <p className="text-xs font-bold py-2" style={{ color: '#CECBF6' }}>രസീതുകൾ ഒന്നുമില്ല.</p>
+      ) : (
+        receipts.map((receipt) => (
+          <div key={receipt.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 bg-white/10 border border-white/10">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-black text-white truncate">{receipt.receiptLabel} • ₹{receipt.amount}</p>
+              <p className="text-xs font-bold truncate" style={{ color: '#CECBF6' }}>{receipt.paymentDate} • No: {receipt.receiptNo}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedReceipt(receipt)}
+              className="w-10 h-10 rounded-lg bg-white text-[#3C3489] flex items-center justify-center shrink-0 cursor-pointer hover:bg-slate-100"
+              title="രസീത് കാണുക / ഡൗൺലോഡ്"
+              aria-label="രസീത് ഡൗൺലോഡ്"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          </div>
+        ))
+      )}
+    </div>
+  );
+
   return (
-    <Card className="w-full bg-white border border-slate-150/80 shadow-2xl shadow-slate-100/40 rounded-3xl p-6 mt-6 overflow-hidden">
+    <Card className={isCompact
+      ? "w-full bg-transparent border-0 ring-0 shadow-none rounded-none p-0 m-0 overflow-visible gap-0 text-white"
+      : "w-full bg-white border border-slate-150/80 shadow-2xl shadow-slate-100/40 rounded-3xl p-6 mt-6 overflow-hidden"}>
+      {isCompact ? compactList : (<>
       <div className="flex items-center gap-3.5 mb-6 pb-4 border-b border-slate-100">
         <div className="bg-brand-magenta/5 border border-brand-magenta/10 p-2.5 rounded-2xl text-brand-magenta shadow-sm">
           <Receipt className="w-5 h-5" />
@@ -488,6 +524,8 @@ export default function PaymentReceipts({ user }: PaymentReceiptsProps) {
           ))}
         </div>
       )}
+
+      </>)}
 
       {/* Printable Receipt Modal */}
       {selectedReceipt && (

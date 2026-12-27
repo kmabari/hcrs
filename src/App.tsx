@@ -288,7 +288,13 @@ export default function App() {
   const [selectedCardClaimTab, setSelectedCardClaimTab] = useState<number>(-1);
   const [isPreviewingClaim, setIsPreviewingClaim] = useState(false);
   const [previewModalClaimIndex, setPreviewModalClaimIndex] = useState<number>(-1);
-  const [showInlineClaimPreview, setShowInlineClaimPreview] = useState(false);
+  // Member dashboard UI toggles (layout only)
+  const [showIdCard, setShowIdCard] = useState(false);
+  const [showAllPrintMenu, setShowAllPrintMenu] = useState(false);
+  const [showFormBreakdown, setShowFormBreakdown] = useState(false);
+  const [openFormMenuKey, setOpenFormMenuKey] = useState<string | null>(null);
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [showFormVideo, setShowFormVideo] = useState(false);
 
   // Dedicated handlers for Individual and Combined Claim actions on Profile Page
   const handleViewSingleClaim = (claim: any) => {
@@ -300,11 +306,7 @@ export default function App() {
     const targetIdx = idx >= 0 ? idx : 0;
     setPreviewModalClaimIndex(targetIdx);
     setSelectedCardClaimTab(targetIdx);
-    setShowInlineClaimPreview(true);
     setIsPreviewingClaim(true);
-    setTimeout(() => {
-      document.getElementById('court-record-card')?.scrollIntoView({ behavior: 'smooth' });
-    }, 100);
   };
 
   const handlePrintSingleClaim = (claim: any) => {
@@ -845,6 +847,24 @@ export default function App() {
       return isNaN(d.getTime()) ? true : d.getTime() < Date.now();
     })()
   );
+
+  // Expiry date for display on the member dashboard (same source as isExpired above).
+  const memberExpiryDate: Date | null = (() => {
+    if (!user) return null;
+    const exp: any = user.expiryDate || (() => {
+      const reg: any = user.registrationDate;
+      if (!reg) return null;
+      const regD = reg.toDate ? reg.toDate() : (reg.seconds ? new Date(reg.seconds * 1000) : new Date(reg));
+      if (isNaN(regD.getTime())) return null;
+      const expD = new Date(regD);
+      expD.setFullYear(expD.getFullYear() + 1);
+      return expD;
+    })();
+    if (!exp) return null;
+    const d = exp.toDate ? exp.toDate() : (exp.seconds ? new Date(exp.seconds * 1000) : new Date(exp));
+    return isNaN(d.getTime()) ? null : d;
+  })();
+  const formatDMY = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 
   useEffect(() => {
     const unsub = subscribeToOrgSettings((settings) => {
@@ -2411,6 +2431,7 @@ export default function App() {
         if (sameRecoveredRegistration && String(existingData.membershipId || '').trim()) {
           setUser({ ...existingData, uid: existingDoc.id } as UserProfile);
           setShowCelebration(true);
+          setShowIdCard(true);
           setView('card');
           toast.success('Captured payment recovered. Membership is already active.', { id: loadingToast });
           return;
@@ -2634,6 +2655,7 @@ export default function App() {
 
         if (isFullyVerifiedActive) {
           setShowCelebration(true);
+          setShowIdCard(true);
           toast.success('രജിസ്ട്രേഷനും പേയ്‌മെന്റും വിജയകരം! ഡിജിറ്റൽ മെമ്പർഷിപ്പ് കാർഡ് ലൈവായി ലഭ്യമായിരിക്കുന്നു. (Registration & Razorpay Payment Verified! Digital Membership Card Issued.)', { id: loadingToast, duration: 6000 });
           setView('card');
         } else {
@@ -4119,7 +4141,7 @@ export default function App() {
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 min-h-screen flex flex-col items-center py-6 px-4">
           {/* Dashboard Header with Logo */}
           {!isScreenshotMode && (
-            <div className="w-full max-w-5xl mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-xl">
+            <div className="w-full max-w-[720px] mb-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-md">
               <div className="flex items-center gap-4 sm:gap-5">
                 <Logo size="sm" className="w-16 h-16 sm:w-20 sm:h-20 shrink-0" />
                 <div>
@@ -4143,1153 +4165,456 @@ export default function App() {
               />
             </div>
           ) : (
-            <div className={isScreenshotMode 
-              ? "w-full flex items-center justify-center"
-              : "w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-start justify-center mt-2 px-2"
-            }>
-              {/* Left Column/Panel for Information, Statuses, and Quick Actions */}
-              {!isScreenshotMode && (
-                <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-6 w-full max-w-sm mx-auto lg:mx-0">
-                  {/* Welcome / Header Badges */}
-                  <div className="w-full">
-                    {user.renewalPending ? (
-                      <div className="flex flex-col items-center lg:items-start animate-in fade-in zoom-in duration-700">
-                        <div className="bg-amber-100 text-amber-950 border border-amber-400 px-5 py-1.5 rounded-full text-[11px] font-black mb-3 tracking-[0.15em] uppercase flex items-center gap-2 w-fit shadow-xs">
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-700" /> പുതുക്കൽ പരിശോധനയിൽ (Verification Pending)
-                        </div>
-                        <h2 className="text-3xl sm:text-4xl font-black text-slate-950 tracking-tight leading-tight mb-1 flex flex-wrap items-center justify-center lg:justify-start gap-x-2">
-                          <span className="text-[#003366]">Renewal</span>
-                          <span className="text-amber-600 italic font-extrabold">Pending</span>
-                        </h2>
-                        <p className="text-slate-700 text-xs font-black tracking-wider uppercase">Highrich Community Revival Society</p>
-                      </div>
-                    ) : isExpired ? (
-                      <div className="flex flex-col items-center lg:items-start animate-in fade-in zoom-in duration-700">
-                        <div className="bg-rose-100 text-rose-950 border border-rose-400 px-5 py-1.5 rounded-full text-[11px] font-black mb-3 tracking-[0.15em] uppercase flex items-center gap-2 w-fit shadow-xs">
-                          <Clock className="w-3.5 h-3.5 animate-pulse text-rose-700" /> കാലാവധി കഴിഞ്ഞു (Expired)
-                        </div>
-                        <h2 className="text-3xl sm:text-4xl font-black text-slate-950 tracking-tight leading-tight mb-1 flex flex-wrap items-center justify-center lg:justify-start gap-x-2">
-                          <span className="text-[#003366]">Renewal</span>
-                          <span className="text-rose-600 italic font-extrabold">Required</span>
-                        </h2>
-                        <p className="text-slate-700 text-xs font-black tracking-wider uppercase">Highrich Community Revival Society</p>
-                      </div>
-                    ) : (user.status === 'active' || user.status === 'offline' || user.isAdmin || user.role === 'admin' || user.role === 'operator') ? (
-                      <div className="flex flex-col items-center lg:items-start animate-in fade-in zoom-in duration-700">
-                        {showCelebration && (
-                          <div className="mb-4 animate-bounce">
-                            <Badge className="bg-brand-magenta text-slate-950 px-6 py-2 rounded-full text-xs font-black uppercase tracking-widest font-sans shadow-md">Congratulations!</Badge>
-                          </div>
-                        )}
-                        <div 
-                          className="px-5 py-1.5 rounded-full text-[11px] font-black mb-3 tracking-[0.2em] uppercase w-fit shadow-xs flex items-center gap-1.5"
-                          style={{ color: '#065f46', backgroundColor: '#d1fae5', border: '1.5px solid #10b981' }}
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#059669]" />
-                          Verification Complete
-                        </div>
-                        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight mb-2 text-slate-900 dark:text-white flex flex-wrap items-center justify-center lg:justify-start gap-x-2">
-                          <span className="text-[#003366] dark:text-blue-400">Welcome,</span>
-                          <span className="text-amber-600 dark:text-amber-400 italic font-extrabold capitalize">{user.name || 'Member'}</span>
-                        </h2>
-                        <div className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-slate-800 dark:text-slate-100 border border-slate-700 shadow-sm mt-1">
-                          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span className="text-xs font-black tracking-widest uppercase text-amber-300">VERIFIED MEMBER OF HCRS</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center lg:items-start animate-in fade-in slide-in-from-top-4 duration-500 text-center lg:text-left">
-                        {showCelebration && (
-                          <div className="mb-4 animate-bounce">
-                            <Badge className="bg-brand-magenta text-slate-950 px-6 py-2 rounded-full text-xs font-black uppercase tracking-widest">Congratulations!</Badge>
-                          </div>
-                        )}
-                        <div className="bg-amber-100 text-amber-950 border border-amber-400 px-5 py-1.5 rounded-full text-[11px] font-black mb-3 tracking-[0.15em] uppercase w-fit shadow-xs flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-amber-700" /> രജിസ്ട്രേഷൻ പരിശോധനയിൽ (Pending)
-                        </div>
-                        <h2 className="text-3xl sm:text-4xl font-black text-slate-950 tracking-tight leading-tight mb-1">
-                          Membership <span className="text-amber-600 italic font-extrabold">In Progress</span>
-                        </h2>
-                        <p className="text-slate-800 font-bold text-xs leading-relaxed max-w-xs mt-2 bg-amber-50 p-3.5 rounded-2xl border border-amber-300">
-                          നിങ്ങളുടെ രജിസ്ട്രേഷൻ പൂർത്തിയായി. അഡ്മിൻ പേയ്മെന്റ് വെരിഫൈ ചെയ്തുകഴിഞ്ഞാൽ നിങ്ങളുടെ ഒഫീഷ്യൽ കാർഡ് ഇവിടെ ലഭ്യമാകും.
-                        </p>
+            isScreenshotMode ? (
+              <div className="w-full flex items-center justify-center">
+                <MembershipCard
+                  member={user}
+                  showCelebration={showCelebration}
+                  onUpdatePhoto={handleUpdatePhoto}
+                  onScreenshotModeChange={setIsScreenshotMode}
+                />
+              </div>
+            ) : (() => {
+              const formCount = userSubmittedClaims.length;
+              const shownCount = Math.min(formCount, MAX_FORMS);
+              const remainingForms = Math.max(0, MAX_FORMS - formCount);
+              const totalPendingSum = userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPending) || 0), 0);
+              const totalPaidSum = userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPaid) || 0), 0);
+              const totalReceivedSum = userSubmittedClaims.reduce((s, c) => s + (Number(c.totalReceived) || 0), 0);
+              const hasCompanyVerification = userSubmittedClaims.some((c: any) => c.companyVerification);
+              const companyBalanceSum = userSubmittedClaims.reduce((s, c: any) => s + (Number(c.companyVerification?.finalNetBalance) || 0), 0);
+              const inr = (n: number) => `₹${(Number(n) || 0).toLocaleString('en-IN')}`;
+              const sortedClaims = [...userSubmittedClaims].sort((a, b) => familyOrder(a) - familyOrder(b));
+              const claimNameOf = (claim: any, idx: number) => claim.userName || claim.claimantName || claim.name || claim.spouseName || claim.parentName || claim.childName || claim.selfName || claim.personalDetails?.fullName || (!claim.relation || claim.relation === 'Self' ? user.name : '') || `അംഗം ${idx + 1}`;
+              const relMlOf = (claim: any) => {
+                const r = String(claim?.relation || '').trim();
+                if (r === 'Spouse') return 'ഭാര്യ/ഭർത്താവ്';
+                if (r === 'Parent') return 'മാതാവ്/പിതാവ്';
+                return relationLabelOf(claim, 'ml');
+              };
+              const isStaffUser = !!(user.isAdmin || user.role === 'admin' || user.role === 'operator');
+              const isPendingMember = user.status === 'pending';
+              const isRenewalPending = !!user.renewalPending && !hasFutureExpiry;
+              const formLocked = isRenewalPending || isPendingMember || !!isExpired;
+              const canRenew = !!isExpired && !user.renewalPending;
+              const statusChip = isPendingMember || isRenewalPending
+                ? { label: 'Pending', cls: 'bg-amber-400 text-slate-950' }
+                : isExpired
+                ? { label: 'Expired', cls: 'bg-rose-500 text-white' }
+                : { label: 'Active', cls: 'bg-emerald-400 text-slate-950' };
+              const expiryText = isLifeMember ? 'ആജീവനാന്തം' : (memberExpiryDate ? formatDMY(memberExpiryDate) : '—');
+              const distInfo = getMemberDistrictWhatsApp(user);
+              const openDistrictHelpdesk = () => {
+                const greeting = `*HCRS Customer Care Support Request*%0A%0A*Member Name:* ${encodeURIComponent(user.name || '')}%0A*Membership ID:* ${encodeURIComponent(user.membershipId || '')}%0A*District:* ${encodeURIComponent(distInfo.name)}%0A*Mobile:* ${encodeURIComponent(user.mobile || '')}%0A%0A_Hello Customer Care, I need assistance with my HCRS profile._`;
+                let targetUrl = distInfo.url;
+                if (targetUrl.includes('wa.me')) {
+                  const sep = targetUrl.includes('?') ? '&' : '?';
+                  targetUrl = `${targetUrl}${sep}text=${greeting}`;
+                }
+                window.open(targetUrl, '_blank');
+              };
+              const openStatementForm = () => setView('support');
+              const toggleIdCard = () => {
+                const next = !showIdCard;
+                setShowIdCard(next);
+                if (next) {
+                  setTimeout(() => document.getElementById('member-id-card-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+                }
+              };
+
+              return (
+                <div className="w-full max-w-[720px] mx-auto flex flex-col gap-4 mt-1 px-1 text-left">
+                  {/* 1. NAVY HEADER CARD */}
+                  <div className="rounded-2xl p-5 sm:p-6 text-white shadow-lg" style={{ backgroundColor: '#142039' }}>
+                    {showCelebration && (
+                      <div className="mb-3 animate-bounce">
+                        <Badge className="bg-amber-400 text-slate-950 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest">Congratulations!</Badge>
                       </div>
                     )}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-300">സ്വാഗതം</p>
+                        <h2 className="text-xl sm:text-2xl font-black leading-tight capitalize break-words">{user.name || 'Member'}</h2>
+                        <p className="text-xs sm:text-sm font-bold text-slate-300 mt-1">
+                          Membership ID: <span className="font-mono text-amber-300">{user.membershipId || '—'}</span>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={openStatementForm}
+                        className="shrink-0 text-xs sm:text-sm font-black text-amber-300 hover:text-amber-200 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap mt-1"
+                      >
+                        ഫോം: {shownCount}/{MAX_FORMS} സമർപ്പിച്ചു ›
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 mt-4">
+                      <div className="rounded-xl p-3 bg-white/10 border border-white/10">
+                        <span className={`inline-block text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full ${statusChip.cls}`}>
+                          {statusChip.label}
+                        </span>
+                        <p className="text-xs font-bold text-slate-300 mt-2">കാലാവധി</p>
+                        <p className="text-sm sm:text-base font-black font-mono">{expiryText}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={toggleIdCard}
+                        className="rounded-xl p-3 bg-white text-[#142039] flex flex-col items-center justify-center gap-1.5 hover:bg-slate-100 active:scale-[0.98] transition-all cursor-pointer shadow-sm"
+                      >
+                        <ShieldCheck className="w-7 h-7" />
+                        <span className="text-sm font-black">{showIdCard ? 'കാർഡ് മറയ്ക്കുക' : 'കാർഡ് കാണുക'}</span>
+                      </button>
+                    </div>
                   </div>
 
-                {/* Urgent Actions: Registration Alert / Financial Info Registry Banner with Glass Line Light Effect */}
-                <div className="w-full">
-                  {user.renewalPending ? (
-                    <div className="w-full bg-white dark:bg-slate-900 border-2 border-amber-400 dark:border-amber-500/60 rounded-2xl p-5 text-center lg:text-left shadow-md flex flex-col gap-3">
-                      <div className="flex items-center gap-3 justify-center lg:justify-start">
-                        <div className="h-11 w-11 rounded-xl bg-amber-100 dark:bg-amber-950/80 border border-amber-300 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0 shadow-xs">
-                          <Clock className="w-5 h-5 animate-pulse" />
-                        </div>
-                        <div className="text-left">
-                          <h3 className="text-sm sm:text-base font-black text-slate-950 dark:text-white uppercase tracking-tight leading-tight">
-                            പുതുക്കൽ അപ്പ്രൂവലിനായി കാത്തിരിക്കുന്നു!
-                          </h3>
-                          <Badge className="bg-amber-400 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 tracking-wider mt-1">
-                            RENEWAL PENDING APPROVAL
-                          </Badge>
-                        </div>
-                      </div>
-                      <p className="text-slate-800 dark:text-slate-200 font-bold text-xs sm:text-sm leading-relaxed border-t border-slate-200 dark:border-slate-800 pt-3 text-left">
-                        താങ്കളുടെ ₹100 അതിവേഗ ഒഫീഷ്യൽ പുതുക്കൽ അടവ് പരിശോധിക്കുകയാണ്. ഇതുകഴിഞ്ഞാൽ ഫിനാൻഷ്യൽ ഇൻഫോ രജിസ്ട്രി ഫോം ഉടൻ ലഭ്യമാകും.
+                  {/* Compact alert strip (registration pending / renewal pending / expired) */}
+                  {isRenewalPending ? (
+                    <div className="rounded-2xl px-4 py-3 bg-amber-50 border border-amber-300 text-amber-950 flex items-start gap-2.5">
+                      <RefreshCw className="w-4 h-4 mt-0.5 shrink-0 animate-spin text-amber-700" />
+                      <p className="text-xs sm:text-sm font-bold leading-relaxed">
+                        പുതുക്കൽ പരിശോധനയിൽ: താങ്കളുടെ ₹100 പുതുക്കൽ അടവ് അഡ്മിൻ പരിശോധിക്കുകയാണ്. കഴിഞ്ഞാൽ ഫോം ഉടൻ ലഭ്യമാകും.
                       </p>
                     </div>
-                  ) : user.status === 'pending' ? (
-                    <div className="w-full bg-white dark:bg-slate-900 border-2 border-amber-400 dark:border-amber-500/60 rounded-2xl p-5 text-center lg:text-left shadow-md flex flex-col gap-3">
-                      <div className="flex items-center gap-3 justify-center lg:justify-start">
-                        <div className="h-11 w-11 rounded-xl bg-amber-100 dark:bg-amber-950/80 border border-amber-300 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0 shadow-xs">
-                          <Clock className="w-5 h-5 animate-pulse" />
-                        </div>
-                        <div className="text-left">
-                          <h3 className="text-sm sm:text-base font-black text-slate-950 dark:text-white uppercase tracking-tight leading-tight">
-                            അംഗത്വ അപ്പ്രൂവലിനായി കാത്തിരിക്കുന്നു!
-                          </h3>
-                          <Badge className="bg-amber-400 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 tracking-wider mt-1">
-                            MEMBERSHIP PENDING APPROVAL
-                          </Badge>
-                        </div>
-                      </div>
-                      <p className="text-slate-800 dark:text-slate-200 font-bold text-xs sm:text-sm leading-relaxed border-t border-slate-200 dark:border-slate-800 pt-3 text-left">
-                        താങ്കളുടെ പുതിയ അംഗത്വ രജിസ്ട്രേഷൻ വിവരങ്ങളും പേയ്‌മെന്റും അഡ്മിൻ പാനലിൽ പരിശോധനയിലാണ്. വെരിഫിക്കേഷൻ പൂർത്തിയായാൽ ഇവിടെ കാർഡ് ആക്റ്റീവ് ആകുകയും വിവര രജിസ്ട്രി ഫോം ലഭ്യമാകുകയും ചെയ്യും.
+                  ) : isPendingMember ? (
+                    <div className="rounded-2xl px-4 py-3 bg-amber-50 border border-amber-300 text-amber-950 flex items-start gap-2.5">
+                      <Clock className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" />
+                      <p className="text-xs sm:text-sm font-bold leading-relaxed">
+                        രജിസ്ട്രേഷൻ പരിശോധനയിൽ: അഡ്മിൻ പേയ്മെന്റ് വെരിഫൈ ചെയ്തുകഴിഞ്ഞാൽ കാർഡ് ആക്റ്റീവ് ആകുകയും ഫോം ലഭ്യമാകുകയും ചെയ്യും.
                       </p>
                     </div>
                   ) : isExpired ? (
-                    <InfinityBorderCard
-                      roundedClassName="rounded-[28px]"
-                      innerClassName="p-5 sm:p-6 text-center lg:text-left bg-white border-2 border-rose-200"
-                      speed={7}
-                    >
-                      <div className="h-11 w-11 rounded-2xl bg-rose-100 border-2 border-rose-300 flex items-center justify-center mx-auto lg:mx-0 mb-3 text-rose-700 shadow-xs">
-                        <AlertTriangle className="w-6 h-6 animate-bounce" />
-                      </div>
-                      <h3 className="text-base sm:text-lg font-black text-slate-950 uppercase tracking-tight leading-none">
-                        അംഗത്വ കാലാവധി കഴിഞ്ഞിരിക്കുന്നു!
-                      </h3>
-                      <p className="text-xs font-black tracking-widest text-rose-800 uppercase mt-1">MEMBERSHIP EXPIRED</p>
-                      <p className="text-slate-900 font-extrabold text-[13px] sm:text-[14px] leading-relaxed mt-3">
-                        താങ്കളുടെ അംഗത്വം കാലാവധി കഴിഞ്ഞിരിക്കുന്നു. വിവര രജിസ്ട്രി ഫോം ഉപയോഗിക്കുന്നതിനും ഐഡി കാർഡ് പുതുക്കുന്നതിനും ₹100 അടയ്ക്കുക.
+                    <div className="rounded-2xl px-4 py-3 bg-rose-50 border border-rose-300 text-rose-950 flex items-center gap-2.5">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-rose-700" />
+                      <p className="text-xs sm:text-sm font-bold leading-relaxed flex-1">
+                        അംഗത്വ കാലാവധി കഴിഞ്ഞു. ഫോം ഉപയോഗിക്കാനും കാർഡ് പുതുക്കാനും ₹100 അടയ്ക്കുക.
                       </p>
-                      <Button 
-                        onClick={() => {
-                          setPrefilledMobile(user.mobile);
-                          setView('renewal');
-                        }}
-                        className="w-full h-13 rounded-2xl font-black bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-700 hover:to-rose-800 text-white shadow-md hover:scale-[1.01] active:scale-95 transition-all mt-4 text-xs uppercase tracking-wider cursor-pointer border-b-4 border-red-950"
+                      <Button
+                        size="sm"
+                        onClick={() => { setPrefilledMobile(user.mobile); setView('renewal'); }}
+                        className="h-9 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shrink-0 cursor-pointer"
                       >
-                        അംഗത്വം പുതുക്കുക ₹100 (Renew Now)
+                        Renew ₹100
                       </Button>
-                    </InfinityBorderCard>
-                  ) : (
-                    <>
-                      {/* Dynamic Progress Color Banner: Main FINANCIAL VERIFICATION FORM Button */}
-                      {(() => {
-                        const count = submittedClaimsCount; // 0 to 7 (Self + up to 6 family members; family forms are optional)
-                        const isRed = count === 0; // nothing submitted yet
-                        const isOrange = false;
-                        const isGreen = count >= 1; // own form submitted; family forms optional
+                    </div>
+                  ) : null}
 
-                        const statusBadge = `${Math.min(count, MAX_FORMS)}/${MAX_FORMS} ഫോം`;
-                        // (debug line rendered below when ?claimdebug is in the URL)
+                  {/* Membership ID card (opened from the header tile) */}
+                  {showIdCard && (
+                    <div id="member-id-card-section" className="w-full flex flex-col items-center gap-3 scroll-mt-4">
+                      <div className={(!isStaffUser && user.status !== 'active' && user.status !== 'offline') ? 'relative group w-full flex justify-center' : 'w-full flex justify-center'}>
+                        <MembershipCard
+                          member={user}
+                          showCelebration={showCelebration}
+                          onUpdatePhoto={handleUpdatePhoto}
+                          onScreenshotModeChange={setIsScreenshotMode}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowIdCard(false)}
+                        className="text-sm font-black text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+                      >
+                        കാർഡ് മറയ്ക്കുക ✕
+                      </button>
+                    </div>
+                  )}
 
-                        // Button colors:
-                        const btnBg = isGreen
-                          ? 'bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 active:bg-emerald-800 border-emerald-950 text-white'
-                          : isOrange
-                          ? 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 active:bg-orange-700 border-orange-950 text-white'
-                          : 'bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 active:bg-red-800 border-red-950 text-white';
+                  {/* 2. ORANGE CARD: Statement & Verification Form */}
+                  <div className="rounded-2xl p-5 sm:p-6 text-white shadow-lg" style={{ backgroundColor: '#F08C1C' }}>
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-base sm:text-lg font-black leading-snug">സ്റ്റേറ്റ്മെന്റ് &amp; വെരിഫിക്കേഷൻ ഫോം</h3>
+                      <span className="shrink-0 text-sm font-black px-3 py-1 rounded-full bg-white/25 border border-white/40">
+                        {shownCount} / {MAX_FORMS}
+                      </span>
+                    </div>
 
-                        // Card borders / shadows (Deep Navy background):
-                        const cardBorder = isGreen
-                          ? 'border-emerald-500/80 shadow-[0_12px_36px_rgba(0,0,0,0.5),0_0_20px_rgba(16,185,129,0.22)]'
-                          : isOrange
-                          ? 'border-amber-500/80 shadow-[0_12px_36px_rgba(0,0,0,0.5),0_0_20px_rgba(245,158,11,0.22)]'
-                          : 'border-red-500/80 shadow-[0_12px_36px_rgba(0,0,0,0.5),0_0_20px_rgba(239,68,68,0.22)]';
+                    {formLocked ? (
+                      <p className="mt-4 rounded-xl bg-white/20 p-3 text-xs sm:text-sm font-bold leading-relaxed">
+                        അംഗത്വം ആക്റ്റീവ് ആയ ശേഷം ഫോം പൂരിപ്പിക്കാം. സമർപ്പിച്ച ഫോമുകൾ താഴെ കാണാം.
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={openStatementForm}
+                        className="mt-4 w-full min-h-[60px] rounded-2xl px-4 py-3.5 font-black text-sm sm:text-base text-white flex items-center justify-center gap-2 text-center leading-snug shadow-md hover:brightness-125 active:scale-[0.99] transition-all cursor-pointer"
+                        style={{ backgroundColor: '#142039' }}
+                      >
+                        {formCount === 0
+                          ? '📝 സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം പൂരിപ്പിക്കുക'
+                          : <><FileText className="w-5 h-5 shrink-0" /> ഫോം തുറക്കുക / കുടുംബാംഗത്തെ ചേർക്കുക</>}
+                      </button>
+                    )}
 
-                        const badgeStyle = isGreen
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
-                          : isOrange
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                          : 'bg-red-500/20 text-red-300 border-red-500/50';
+                    {orgSettings.verificationVideoUrl && (
+                      formCount === 0 || showFormVideo ? (
+                        <div className="mt-4 space-y-2">
+                          <p className="text-xs sm:text-sm font-black leading-relaxed">
+                            ആദ്യം ഈ വീഡിയോ കാണുക; ശേഷം ഫോം പൂരിപ്പിക്കുക.
+                          </p>
+                          <YouTubeVideoCard
+                            url={orgSettings.verificationVideoUrl}
+                            title={orgSettings.verificationVideoTitle || 'സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം എങ്ങനെ പൂരിപ്പിക്കാം?'}
+                            description="സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം പൂരിപ്പിക്കുന്ന വിധം മനസ്സിലാക്കാൻ വീഡിയോ കാണുക."
+                            buttonLabel="വീഡിയോ കാണുക / Watch Video"
+                            compact
+                            className="border-white/15 bg-white/95"
+                          />
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setShowFormVideo(true)}
+                          className="mt-3 text-xs sm:text-sm font-black underline underline-offset-4 cursor-pointer"
+                        >
+                          ▶ ഫോം പൂരിപ്പിക്കുന്ന വിധം – വീഡിയോ
+                        </button>
+                      )
+                    )}
 
-                        return (
-                          <div className={`rounded-3xl p-6 sm:p-7 text-left flex flex-col gap-4.5 sm:gap-5 bg-gradient-to-br from-[#061426] via-[#0a1f3d] to-[#040e1c] text-white ${cardBorder} border-2 max-w-full overflow-hidden transition-all`}>
-                            {/* Header row with status & badge */}
-                            <div className="flex items-center justify-between gap-3 flex-wrap">
-                              <div className="flex items-center gap-2.5">
-                                <span className={`w-2.5 h-2.5 rounded-full shrink-0 animate-pulse ${
-                                  isGreen ? 'bg-emerald-400' : isOrange ? 'bg-amber-400' : 'bg-red-400'
-                                }`} />
-                                <span className="text-xs sm:text-[13px] font-black uppercase tracking-wider text-white">
-                                  {isGreen
-                                    ? 'പൂർത്തിയായി / COMPLETED'
-                                    : 'അപൂർണ്ണം / INCOMPLETE'}
-                                </span>
-                              </div>
-                              <Badge className={`text-[11px] font-black uppercase px-3 py-1 tracking-wider rounded-lg border ${badgeStyle}`}>
-                                {statusBadge}
-                              </Badge>
-                            </div>
-
-                            {/* Large Main FINANCIAL VERIFICATION FORM Button */}
-                            <Button 
-                              onClick={() => setView('support')}
-                              className={`w-full min-h-[56px] h-14 sm:h-15 py-3.5 px-4 rounded-2xl font-black shadow-lg hover:scale-[1.01] active:scale-[0.98] transition-all uppercase tracking-wider flex items-center justify-center gap-2.5 border-b-4 cursor-pointer text-white ${btnBg}`}
-                            >
-                              <FileText className="w-5 h-5 shrink-0 text-white" />
-                              <span className="text-xs sm:text-sm md:text-base font-black tracking-wider uppercase text-white text-center leading-snug">
-                                STATEMENT & VERIFICATION FORM
-                              </span>
-                            </Button>
-
-                            {orgSettings.verificationVideoUrl && (
-                              <div className="space-y-3">
-                                <p className="text-xs sm:text-sm font-black leading-relaxed text-amber-100">
-                                  ആദ്യം ഈ വീഡിയോ കാണുക; ശേഷം മുകളിലെ സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം പൂരിപ്പിക്കുക.
-                                  <span className="block text-[11px] sm:text-xs font-semibold text-slate-300 mt-1">
-                                    Watch this video first, then complete the Statement & Verification Form above.
-                                  </span>
-                                </p>
-                                <YouTubeVideoCard
-                                  url={orgSettings.verificationVideoUrl}
-                                  title={orgSettings.verificationVideoTitle || 'സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം എങ്ങനെ പൂരിപ്പിക്കാം?'}
-                                  description="സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം പൂരിപ്പിക്കുന്ന വിധം മനസ്സിലാക്കാൻ വീഡിയോ കാണുക."
-                                  buttonLabel="വീഡിയോ കാണുക / Watch Video"
-                                  compact
-                                  className="border-white/15 bg-white/95"
-                                />
-                              </div>
+                    {formCount > 0 && (
+                      <>
+                        <div className="grid grid-cols-2 gap-3 mt-4">
+                          <div className="rounded-xl p-3 bg-white/20 border border-white/30">
+                            <p className="text-xs font-bold leading-snug">ആകെ ബാക്കി തുക (അംഗം രേഖപ്പെടുത്തിയത്)</p>
+                            <p className="text-lg sm:text-xl font-black font-mono mt-1">{inr(totalPendingSum)}</p>
+                          </div>
+                          <div className="rounded-xl p-3 bg-white/20 border border-white/30">
+                            <p className="text-xs font-bold leading-snug">കമ്പനി രേഖ പ്രകാരം</p>
+                            {hasCompanyVerification ? (
+                              <p className="text-lg sm:text-xl font-black font-mono mt-1">{inr(companyBalanceSum)}</p>
+                            ) : (
+                              <p className="text-sm font-black mt-1.5">പരിശോധന ബാക്കി</p>
                             )}
+                          </div>
+                        </div>
 
-                            {/* Subtitle / guidance description text with spacious line height */}
-                            <p className="text-xs sm:text-[13px] font-normal text-slate-200/95 leading-relaxed sm:leading-6">
-                              {count === 0 ? (
-                                'കുടുംബാംഗങ്ങളുടെ ഫിനാൻഷ്യൽ വെരിഫിക്കേഷൻ ഫോം സമർപ്പിക്കാൻ മുകളിലെ ബട്ടൺ ക്ലിക്ക് ചെയ്യുക (പരമാവധി 4 അംഗങ്ങൾ).'
-                              ) : isGreen ? (
-                                '✓ ഫോം സമർപ്പിച്ചു. വിവരങ്ങൾ പരിശോധിക്കാൻ മുകളിലെ ബട്ടൺ ക്ലിക്ക് ചെയ്യാം.'
-                              ) : (
-                                `✓ ${count}/${MAX_FORMS} ഫോം സമർപ്പിച്ചു. കുടുംബാംഗങ്ങൾ ഉണ്ടെങ്കിൽ ${MAX_FORMS - count} ഫോം കൂടി ചേർക്കാം.`
-                              )}
+                        <div className="relative mt-3">
+                          <button
+                            type="button"
+                            onClick={() => setShowAllPrintMenu(!showAllPrintMenu)}
+                            className="w-full h-12 rounded-xl bg-white text-[#142039] font-black text-sm flex items-center justify-center gap-2 shadow-sm hover:bg-slate-100 active:scale-[0.99] transition-all cursor-pointer"
+                          >
+                            <Printer className="w-4 h-4" /> എല്ലാം Print / PDF
+                          </button>
+                          {showAllPrintMenu && (
+                            <div className="mt-2 grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => { setShowAllPrintMenu(false); handlePrintAllClaims(); }}
+                                className="h-11 rounded-xl bg-[#142039] text-white font-black text-sm flex items-center justify-center gap-2 cursor-pointer"
+                              >
+                                <Printer className="w-4 h-4" /> Print ({formCount} പേജ്)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { setShowAllPrintMenu(false); handleDownloadAllClaimsPdf(); }}
+                                className="h-11 rounded-xl bg-[#142039] text-white font-black text-sm flex items-center justify-center gap-2 cursor-pointer"
+                              >
+                                <Download className="w-4 h-4" /> PDF ({formCount} പേജ്)
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setShowFormBreakdown(!showFormBreakdown)}
+                          className="mt-3 w-full text-sm font-black flex items-center justify-center gap-1 cursor-pointer hover:underline underline-offset-4"
+                        >
+                          {showFormBreakdown ? 'വിശദാംശങ്ങൾ മറയ്ക്കുക ▲' : 'വിശദമായി കാണുക ▼'}
+                        </button>
+                        {showFormBreakdown && (
+                          <div className="mt-3 rounded-xl bg-white text-slate-900 p-3 space-y-2">
+                            {sortedClaims.map((claim: any, idx: number) => (
+                              <div key={claim.id || idx} className="rounded-lg border border-slate-200 p-2.5">
+                                <p className="text-sm font-black truncate">{relMlOf(claim)} • {claimNameOf(claim, idx)}</p>
+                                <div className="grid grid-cols-3 gap-2 mt-1.5 text-xs">
+                                  <div><span className="block font-bold text-slate-500">നൽകിയ തുക</span><span className="font-mono font-black">{inr(claim.totalPaid)}</span></div>
+                                  <div><span className="block font-bold text-slate-500">ലഭിച്ച തുക</span><span className="font-mono font-black text-emerald-700">{inr(claim.totalReceived)}</span></div>
+                                  <div><span className="block font-bold text-slate-500">ബാക്കി തുക</span><span className="font-mono font-black text-[#B45F06]">{inr(claim.totalPending)}</span></div>
+                                </div>
+                                {claim.companyVerification && (
+                                  <p className="text-xs font-bold text-emerald-800 mt-1.5">കമ്പനി രേഖ പ്രകാരം ബാക്കി: <span className="font-mono">{inr(claim.companyVerification.finalNetBalance)}</span></p>
+                                )}
+                              </div>
+                            ))}
+                            <div className="rounded-lg bg-slate-100 p-2.5 grid grid-cols-3 gap-2 text-xs">
+                              <div><span className="block font-bold text-slate-600">ആകെ നൽകിയത്</span><span className="font-mono font-black">{inr(totalPaidSum)}</span></div>
+                              <div><span className="block font-bold text-slate-600">ആകെ ലഭിച്ചത്</span><span className="font-mono font-black text-emerald-700">{inr(totalReceivedSum)}</span></div>
+                              <div><span className="block font-bold text-slate-600">ആകെ ബാക്കി</span><span className="font-mono font-black text-[#B45F06]">{inr(totalPendingSum)}</span></div>
+                            </div>
+                            <p className="text-xs font-bold text-slate-500 leading-relaxed">
+                              ✓ അംഗം രേഖപ്പെടുത്തിയ തുക. കമ്പനി പരിശോധനയ്ക്ക് ശേഷം ശരിയായ തുക ഇവിടെ കാണിക്കും.
                             </p>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
 
-                            {/* Financial Pending Balance summary if claims submitted */}
-                            {count > 0 && (
-                              <div className="pt-3.5 sm:pt-4 border-t border-white/15 flex items-center justify-between text-xs sm:text-sm font-bold text-slate-200">
-                                <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-slate-300">
-                                  BALANCE (AS STATED):
-                                </span>
-                                <span className="font-mono font-black text-amber-300 text-base sm:text-lg tracking-tight">
-                                  ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPending) || 0), 0).toLocaleString('en-IN')}
-                                </span>
+                  {/* 3. TEAL CARD: Family members' forms */}
+                  <div className="rounded-2xl p-5 sm:p-6 text-white shadow-lg" style={{ backgroundColor: '#0F5E6E' }}>
+                    <div className="flex items-center gap-2.5 mb-3">
+                      <Users className="w-5 h-5 shrink-0" />
+                      <h3 className="text-base sm:text-lg font-black">കുടുംബാംഗങ്ങളുടെ ഫോമുകൾ</h3>
+                    </div>
+                    <div className="space-y-2">
+                      {sortedClaims.map((claim: any, idx: number) => {
+                        const rowKey = String(claim.id || `${claim.relation || 'form'}-${idx}`);
+                        const isOpen = openFormMenuKey === rowKey;
+                        const name = claimNameOf(claim, idx);
+                        return (
+                          <div key={rowKey} className="rounded-xl bg-white/10 border border-white/15">
+                            <div className="flex items-center gap-2.5 p-3">
+                              <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0" />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-black truncate">{relMlOf(claim)} • {name}</p>
+                                <p className="text-xs font-bold text-teal-100">ബാക്കി {inr(claim.totalPending)}</p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setOpenFormMenuKey(isOpen ? null : rowKey)}
+                                className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 cursor-pointer transition-colors ${isOpen ? 'bg-white text-[#0F5E6E]' : 'hover:bg-white/15'}`}
+                                aria-label="ഓപ്ഷനുകൾ"
+                              >
+                                <MoreVertical className="w-5 h-5" />
+                              </button>
+                            </div>
+                            {isOpen && (
+                              <div className="grid grid-cols-4 gap-1.5 px-3 pb-3">
+                                <button type="button" onClick={() => { setOpenFormMenuKey(null); handleViewSingleClaim(claim); }} className="h-10 rounded-lg bg-white text-[#0F5E6E] text-xs font-black flex flex-col items-center justify-center cursor-pointer" title={`കാണുക - ${name}`}>
+                                  <Eye className="w-4 h-4" />കാണുക
+                                </button>
+                                <button type="button" onClick={() => { setOpenFormMenuKey(null); handlePrintSingleClaim(claim); }} className="h-10 rounded-lg bg-white text-[#0F5E6E] text-xs font-black flex flex-col items-center justify-center cursor-pointer" title={`Print - ${name}`}>
+                                  <Printer className="w-4 h-4" />Print
+                                </button>
+                                <button type="button" onClick={() => { setOpenFormMenuKey(null); handleDownloadSingleClaimPdf(claim); }} className="h-10 rounded-lg bg-white text-[#0F5E6E] text-xs font-black flex flex-col items-center justify-center cursor-pointer" title={`PDF - ${name}`}>
+                                  <Download className="w-4 h-4" />PDF
+                                </button>
+                                <button type="button" onClick={() => { setOpenFormMenuKey(null); openStatementForm(); }} className="h-10 rounded-lg bg-white text-[#0F5E6E] text-xs font-black flex flex-col items-center justify-center cursor-pointer" title={`തിരുത്തുക - ${name}`}>
+                                  <Pencil className="w-4 h-4" />തിരുത്തുക
+                                </button>
                               </div>
                             )}
                           </div>
                         );
-                      })()}
-                    </>
-                  )}
-                </div>
+                      })}
 
-                {/* Account Controls Buttons Group */}
-                <div className="flex flex-col gap-2.5 w-full mt-6">
-                  {/* District Customer Care WhatsApp */}
-                  {(() => {
-                    const distInfo = getMemberDistrictWhatsApp(user);
-                    return (
-                      <Button 
-                        onClick={() => {
-                          const greeting = `*HCRS Customer Care Support Request*%0A%0A*Member Name:* ${encodeURIComponent(user.name || '')}%0A*Membership ID:* ${encodeURIComponent(user.membershipId || '')}%0A*District:* ${encodeURIComponent(distInfo.name)}%0A*Mobile:* ${encodeURIComponent(user.mobile || '')}%0A%0A_Hello Customer Care, I need assistance with my HCRS profile._`;
-                          let targetUrl = distInfo.url;
-                          if (targetUrl.includes('wa.me')) {
-                            const sep = targetUrl.includes('?') ? '&' : '?';
-                            targetUrl = `${targetUrl}${sep}text=${greeting}`;
-                          }
-                          window.open(targetUrl, '_blank');
-                        }}
-                        className="w-full h-12 rounded-xl font-black bg-emerald-600 hover:bg-emerald-700 text-white uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-95 transition-all shadow-md cursor-pointer border border-emerald-400/30"
-                      >
-                        <MessageCircle className="w-4 h-4 shrink-0 text-emerald-200" />
-                        <span>കസ്റ്റമർ കെയർ ({distInfo.name})</span>
-                      </Button>
-                    );
-                  })()}
+                      {formCount === 0 && (
+                        <p className="text-xs sm:text-sm font-bold text-teal-100 leading-relaxed">
+                          കുടുംബത്തിലെ 7 അംഗങ്ങളുടെ വരെ സ്റ്റേറ്റ്മെന്റ് ഓരോരുത്തർക്കും പ്രത്യേകം സമർപ്പിക്കാം.
+                        </p>
+                      )}
 
-                  <InfinityBorderButton 
-                    onClick={() => setIsEditingProfile(true)}
-                    className="w-full h-12"
-                    innerClassName="bg-[#1a2b5c] text-amber-400 uppercase tracking-widest text-[11px] font-black hover:bg-amber-400 hover:text-slate-950"
-                  >
-                    <Pencil className="w-4 h-4 shrink-0 text-amber-400 group-hover:text-slate-950" /> Edit Profile Details (പ്രൊഫൈൽ)
-                  </InfinityBorderButton>
-                  {(user.role === 'admin' || user.role === 'operator' || user.isAdmin) && (
-                    <Button 
-                      onClick={() => setView(user.role === 'operator' ? 'operator' : 'admin')}
-                      className="w-full h-12 rounded-xl font-black bg-[#0054A6] hover:bg-[#004ca0] text-white uppercase tracking-widest text-[11px] shadow-sm cursor-pointer"
-                    >
-                      Open Dashboard
-                    </Button>
-                  )}
-                  <Button 
-                    variant="outline" 
-                    onClick={() => setView('login')} 
-                    className="bg-white hover:bg-slate-100 w-full h-12 rounded-xl font-black border-2 border-slate-300 text-slate-900 uppercase tracking-widest text-[11px] transition-all shadow-sm"
-                  >
-                    Change Account
-                  </Button>
-                  <Button 
-                    variant="ghost" 
-                    onClick={handleLogout} 
-                    className="w-full py-2 text-red-400 hover:text-red-300 font-black uppercase tracking-widest text-[11px] transition-colors"
-                  >
-                    Sign Out
-                  </Button>
-                </div>
-              </div>
-            )}
+                      {remainingForms > 0 && (
+                        <button
+                          type="button"
+                          onClick={openStatementForm}
+                          className="w-full rounded-xl border-2 border-dashed border-white/40 p-3 text-sm font-black flex items-center justify-center gap-2 hover:bg-white/10 transition-colors cursor-pointer text-center"
+                        >
+                          <Plus className="w-4 h-4 shrink-0" />
+                          {formCount === 0 ? 'സ്വന്തം / ഭാര്യ / രക്ഷിതാവ് / മക്കൾ ചേർക്കുക' : 'ഭാര്യ / രക്ഷിതാവ് / മക്കൾ ചേർക്കുക'} ({remainingForms} ബാക്കി)
+                        </button>
+                      )}
+                      {formCount > 0 && (
+                        <p className="text-xs font-bold text-teal-100 pt-1">
+                          ✓ ഈ ഫോം തന്നെയാണ് HCRS രേഖകളിലും കമ്പനി പരിശോധനയ്ക്കും ഉപയോഗിക്കുന്നത്.
+                        </p>
+                      )}
+                    </div>
+                  </div>
 
-              {/* Right Column/Panel for the physical PVC digital ID Card */}
-              <div className={isScreenshotMode ? "w-full flex items-center justify-center" : "lg:col-span-6 flex flex-col items-center justify-center w-full"}>
-                <div className={(!isScreenshotMode && user.status !== 'active' && user.status !== 'offline' && !user.isAdmin && user.role !== 'admin' && user.role !== 'operator') ? 'relative group w-full flex justify-center' : 'w-full flex justify-center'}>
-                  <MembershipCard 
-                    member={user} 
-                    showCelebration={showCelebration} 
-                    onUpdatePhoto={handleUpdatePhoto}
-                    onScreenshotModeChange={setIsScreenshotMode}
-                  />
-                </div>
-                {!isScreenshotMode && (
-                  <div className="w-full mt-6 space-y-4">
-                    {/* Consignment Advance Refund Form Section (Above Billing) */}
-                    <div id="court-record-card" className="w-full bg-white dark:bg-slate-900 border border-[#003366]/30 dark:border-blue-800/50 rounded-xl sm:rounded-2xl shadow-xs sm:shadow-md overflow-hidden">
-                      {/* Card Header Bar */}
-                      <div className="p-3 sm:p-5 bg-gradient-to-r from-slate-900 via-[#003366] to-[#002244] text-white flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
-                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 flex items-center justify-center text-amber-300 shrink-0 border border-white/15 shadow-inner">
-                            <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
-                          </div>
-                          <div className="min-w-0">
-                            <h4 className="text-xs sm:text-sm font-black uppercase tracking-tight text-white flex flex-wrap items-center gap-1.5 sm:gap-2 truncate">
-                              <span>സ്റ്റേറ്റ്മെന്റ് &amp; വെരിഫിക്കേഷൻ ഫോം</span>
-                              <Badge className="bg-amber-400 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 tracking-wider whitespace-nowrap shrink-0">
-                                {userSubmittedClaims.length > 0 ? `സ്റ്റേറ്റ്മെന്റ് (${userSubmittedClaims.length} പേജ്)` : 'ഔദ്യോഗിക ഫോം'}
-                              </Badge>
-                            </h4>
-                            <p className="text-[9.5px] sm:text-[10px] font-bold text-slate-300 uppercase tracking-wider truncate">
-                              Member Statement & Verification Form
+                  {/* 4. PURPLE CARD: Renewal & receipts */}
+                  <div className="rounded-2xl p-5 sm:p-6 text-white shadow-lg" style={{ backgroundColor: '#3C3489' }}>
+                    <div className="flex items-center gap-2.5 mb-3">
+                      <Receipt className="w-5 h-5 shrink-0" />
+                      <h3 className="text-base sm:text-lg font-black">Renewal &amp; രസീതുകൾ</h3>
+                    </div>
+                    {!isStaffUser && (
+                      <div className="rounded-xl p-3.5 flex items-center gap-3" style={{ backgroundColor: '#534AB7' }}>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold" style={{ color: '#CECBF6' }}>അടുത്ത renewal</p>
+                          <p className="text-sm sm:text-base font-black font-mono">
+                            {isLifeMember ? 'ആജീവനാന്ത അംഗത്വം' : `${expiryText} • ₹100`}
+                          </p>
+                          {!isLifeMember && !canRenew && (
+                            <p className="text-xs font-bold mt-0.5" style={{ color: '#CECBF6' }}>
+                              {user.renewalPending ? 'പുതുക്കൽ പരിശോധനയിൽ' : 'കാലാവധി അടുക്കുമ്പോൾ മാത്രം'}
                             </p>
-                          </div>
+                          )}
                         </div>
-
-                        {/* Action Buttons: Combined Actions */}
-                        {userSubmittedClaims.length > 0 && (
-                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
-                            <Button
-                              size="sm"
-                              onClick={handlePrintAllClaims}
-                              className="min-h-[36px] sm:h-9 py-1.5 sm:py-0 px-2.5 sm:px-3.5 bg-blue-500 hover:bg-blue-600 text-white text-[11px] sm:text-xs font-black uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer border border-blue-300/40 w-full sm:w-auto whitespace-normal break-words max-w-full text-center"
-                              title={`Print All Family Members (${userSubmittedClaims.length} Pages)`}
-                            >
-                              <Printer className="w-3.5 h-3.5 shrink-0" />
-                              <span className="inline sm:hidden font-black">പ്രിന്റ്</span>
-                              <span className="hidden sm:inline font-black">എല്ലാ അംഗങ്ങളും ഒരുമിച്ച് Print ചെയ്യുക ({userSubmittedClaims.length} പേജ്)</span>
-                            </Button>
-                            <Button
-                              size="sm"
-                              onClick={handleDownloadAllClaimsPdf}
-                              className="min-h-[36px] sm:h-9 py-1.5 sm:py-0 px-2.5 sm:px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] sm:text-xs font-black uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer border border-emerald-400 w-full sm:w-auto whitespace-normal break-words max-w-full text-center"
-                              title={`Download All Family Members PDF (${userSubmittedClaims.length} Pages)`}
-                            >
-                              <Download className="w-3.5 h-3.5 text-white shrink-0" />
-                              <span className="inline sm:hidden font-black text-white">PDF ഡൗൺലോഡ്</span>
-                              <span className="hidden sm:inline font-black text-white">എല്ലാ അംഗങ്ങളും PDF Download ചെയ്യുക ({userSubmittedClaims.length} പേജ്)</span>
-                            </Button>
-                          </div>
+                        {!isLifeMember && (
+                          <button
+                            type="button"
+                            disabled={!canRenew}
+                            onClick={() => { if (!canRenew) return; setPrefilledMobile(user.mobile); setView('renewal'); }}
+                            className={`h-10 px-4 rounded-xl text-sm font-black shrink-0 transition-all ${canRenew ? 'bg-white text-[#3C3489] hover:bg-slate-100 cursor-pointer shadow-sm' : 'bg-white/15 text-white/60 cursor-not-allowed'}`}
+                          >
+                            Renew
+                          </button>
                         )}
                       </div>
-
-                      {userSubmittedClaims.length > 0 ? (
-                        <div className="p-2.5 sm:p-4 bg-slate-50 dark:bg-slate-950 space-y-2.5 sm:space-y-3">
-                          {/* Financial Summary & Preview Toggle Bar */}
-                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-slate-900 p-2.5 sm:p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 bg-blue-50 dark:bg-blue-950/40 rounded-lg border border-blue-200 dark:border-blue-900/40 text-left shrink-0">
-                                <span className="text-[10px] font-extrabold text-slate-600 dark:text-slate-400 uppercase whitespace-nowrap">ആകെ ബാക്കി തുക (അംഗം രേഖപ്പെടുത്തിയത്):</span>
-                                <span className="text-xs font-black font-mono text-[#003366] dark:text-blue-400 whitespace-nowrap">
-                                  ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPending) || 0), 0).toLocaleString('en-IN')}
-                                </span>
-                              </div>
-                              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                                ({userSubmittedClaims.length} അംഗങ്ങളുടെ റെക്കോർഡ്)
-                              </span>
-                            </div>
-
-                            {/* View/Hide Preview Button */}
-                            <Button
-                              type="button"
-                              onClick={() => setShowInlineClaimPreview(!showInlineClaimPreview)}
-                              className={`w-full sm:w-auto min-h-[40px] sm:min-h-[44px] h-auto py-2 sm:py-2.5 px-3 sm:px-4 rounded-xl font-black text-[11px] sm:text-xs uppercase tracking-normal sm:tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-all shadow-xs text-center leading-snug whitespace-normal break-words max-w-full ${
-                                showInlineClaimPreview 
-                                  ? 'bg-slate-800 text-white hover:bg-slate-700' 
-                                  : 'bg-[#003366] text-white hover:bg-[#002244]'
-                              }`}
-                            >
-                              {showInlineClaimPreview ? (
-                                <>
-                                  <EyeOff className="w-4 h-4 text-amber-300 shrink-0" />
-                                  <span className="text-white font-black whitespace-normal break-words text-center leading-snug">ഫോം പ്രിവ്യൂ മറയ്ക്കുക (Hide Preview)</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Eye className="w-4 h-4 text-amber-300 shrink-0" />
-                                  <span className="text-white font-black whitespace-normal break-words text-center leading-snug">പൂരിപ്പിച്ച ഫോം കാണുക (View Form)</span>
-                                </>
-                              )}
-                            </Button>
-                          </div>
-
-                          {/* Collapsible Document Preview Section */}
-                          {showInlineClaimPreview && (
-                            <div className="space-y-3 pt-1 animate-in fade-in duration-300">
-                              {/* Member Page Switcher Tabs */}
-                              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedCardClaimTab(-1)}
-                                  className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wider transition-all shrink-0 cursor-pointer ${
-                                    selectedCardClaimTab === -1
-                                      ? 'bg-[#003366] text-white shadow-sm'
-                                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 border border-slate-200 dark:border-slate-700'
-                                  }`}
-                                >
-                                  എല്ലാം ഒരുമിച്ച് ({userSubmittedClaims.length} പേജ്)
-                                </button>
-                                {userSubmittedClaims.map((claim, idx) => {
-                                  const claimantName = claim.userName || claim.claimantName || claim.name || claim.spouseName || claim.parentName || claim.childName || claim.selfName || claim.personalDetails?.fullName || (claim.relation === 'Self' ? user.name : '') || `അംഗം ${idx + 1}`;
-                                  const relMalayalam = 
-                                    claim.relation === 'Self' ? 'സ്വന്തം' :
-                                    claim.relation === 'Mother' ? 'അമ്മ' :
-                                    claim.relation === 'Father' ? 'അച്ഛൻ' :
-                                    isChildRelation(claim.relation) ? relationLabelOf(claim, 'ml') :
-                                    claim.relation === 'Wife' ? 'ഭാര്യ' :
-                                    claim.relation === 'Husband' ? 'ഭർത്താവ്' : (claim.relation || `പേജ് ${idx + 1}`);
-                                  return (
-                                    <button
-                                      key={claim.id || idx}
-                                      type="button"
-                                      onClick={() => setSelectedCardClaimTab(idx)}
-                                      className={`px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wider transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
-                                        selectedCardClaimTab === idx
-                                          ? 'bg-[#003366] text-white shadow-sm'
-                                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 border border-slate-200 dark:border-slate-700'
-                                      }`}
-                                    >
-                                      <span>{idx + 1}. {relMalayalam}</span>
-                                      <span className="opacity-80 font-bold text-[10px]">({claimantName})</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-
-                              {/* Direct Inline Document Frame */}
-                              <div className="w-full h-[580px] rounded-xl overflow-hidden border border-slate-300 dark:border-slate-800 bg-white shadow-inner relative">
-                                <iframe
-                                  srcDoc={
-                                    selectedCardClaimTab === -1
-                                      ? getCourtComboHtml(user, userSubmittedClaims)
-                                      : getSingleCourtClaimHtml(user, userSubmittedClaims[selectedCardClaimTab], 1, 1)
-                                  }
-                                  title="Printable Member Statement"
-                                  className="w-full h-full border-0 bg-white"
-                                />
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Bottom Information Footer */}
-                          <div className="pt-1">
-                            <p className="text-[10px] text-slate-600 dark:text-slate-400 font-bold">
-                              ✓ ഈ ഫോം തന്നെയാണ് HCRS രേഖകളിലും കമ്പനി പരിശോധനയ്ക്കും ഉപയോഗിക്കുന്നത്.
-                            </p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="p-6 text-center space-y-3 bg-slate-50 dark:bg-slate-900/60">
-                          <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold leading-relaxed max-w-md mx-auto">
-                            സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ രേഖപ്പെടുത്തിയ ശേഷം പ്രിന്റ് എടുക്കാവുന്ന ഫോം (Member Statement) ഇവിടെ നേരിട്ട് ലഭ്യമാകുന്നതാണ്.
-                          </p>
-                          <Button
-                            onClick={() => setView('support')}
-                            className="h-11 px-6 rounded-xl font-black bg-[#003366] hover:bg-[#002244] text-white text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
-                          >
-                            <FileText className="w-4 h-4" />
-                            Member Statement Form
-                          </Button>
-                        </div>
-                      )}
+                    )}
+                    <div className="mt-3">
+                      <PaymentReceipts user={user} variant="compact" />
                     </div>
-
-                    {/* FAMILY / COMBO MULTI-CLAIM FORMS SECTION (കുടുംബാംഗങ്ങളുടെ ക്ലെയിം ഫോമുകൾ - പരമാവധി 4 പേർ) */}
-                    <div className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl sm:rounded-2xl shadow-xs sm:shadow-sm overflow-hidden text-left">
-                      {/* Header */}
-                      <div className="p-3 sm:p-5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-                        <div className="flex items-center gap-2.5 sm:gap-3">
-                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 flex items-center justify-center shrink-0">
-                            <Users className="w-4 h-4 sm:w-5 sm:h-5" />
-                          </div>
-                          <div>
-                            <h4 className="text-xs sm:text-sm font-black uppercase tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                              <span>കുടുംബാംഗങ്ങളുടെ സ്റ്റേറ്റ്മെന്റ് ഫോമുകൾ</span>
-                              <Badge className={`text-[9.5px] sm:text-[10px] font-black uppercase px-2 py-0.5 tracking-wider ${
-                                userSubmittedClaims.length >= 1
-                                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
-                                  : userSubmittedClaims.length > 0
-                                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
-                                  : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-                              }`}>
-                                {`${userSubmittedClaims.length}/${MAX_FORMS} ഫോം`}
-                              </Badge>
-                            </h4>
-                            <p className="text-[9.5px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                              Family Statements • Up to 7 forms
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Header quick actions: Combined Actions & Add Family Member */}
-                        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
-                          {userSubmittedClaims.length > 0 && (
-                            <>
-                              <Button
-                                size="sm"
-                                onClick={handlePrintAllClaims}
-                                className="min-h-[36px] sm:h-9 py-1.5 sm:py-0 px-2.5 sm:px-3 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer border border-blue-400/40 w-full sm:w-auto whitespace-normal break-words max-w-full text-center"
-                                title={`Print All Family Members (${userSubmittedClaims.length} Pages)`}
-                              >
-                                <Printer className="w-3.5 h-3.5 text-white shrink-0" />
-                                <span className="inline sm:hidden font-black">പ്രിന്റ്</span>
-                                <span className="hidden sm:inline font-black">എല്ലാ അംഗങ്ങളും ഒരുമിച്ച് Print ({userSubmittedClaims.length}P)</span>
-                              </Button>
-                              <Button
-                                size="sm"
-                                onClick={handleDownloadAllClaimsPdf}
-                                className="min-h-[36px] sm:h-9 py-1.5 sm:py-0 px-2.5 sm:px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer border border-emerald-400 w-full sm:w-auto whitespace-normal break-words max-w-full text-center"
-                                title={`Download All Family Members PDF (${userSubmittedClaims.length} Pages)`}
-                              >
-                                <Download className="w-3.5 h-3.5 text-white shrink-0" />
-                                <span className="inline sm:hidden font-black text-white">PDF ഡൗൺലോഡ്</span>
-                                <span className="hidden sm:inline font-black text-white">എല്ലാ അംഗങ്ങളും PDF Download ({userSubmittedClaims.length}P)</span>
-                              </Button>
-                            </>
-                          )}
-                          {userSubmittedClaims.length > 0 && userSubmittedClaims.length < MAX_FORMS && (
-                            <Button
-                              size="sm"
-                              onClick={() => setView('support')}
-                              className="min-h-[36px] sm:h-9 py-1.5 sm:py-0 px-3 rounded-xl font-black bg-[#003366] hover:bg-[#002244] text-white text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-xs cursor-pointer border border-blue-400/30 w-full sm:w-auto whitespace-normal break-words max-w-full text-center"
-                            >
-                              <Plus className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                              <span>ചേർക്കുക ({MAX_FORMS - userSubmittedClaims.length} ബാക്കി)</span>
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* 4 Family Member Slots Grid */}
-                      <div className="p-3 sm:p-5 space-y-3 sm:space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                          {/* Slot 1: Self */}
-                          {(() => {
-                            const claim = userSubmittedClaims.find(c => c.relation === 'Self') || (userSubmittedClaims.length > 0 && !userSubmittedClaims.some(c => c.relation === 'Self') ? userSubmittedClaims[0] : null);
-                            const isSubmitted = !!claim;
-                            const claimantName = claim?.userName || claim?.claimantName || claim?.name || (isSubmitted ? user.name : '');
-                            const token = claim?.tokenNo || claim?.serialNo || (isSubmitted ? '#1' : '');
-                            const pending = claim ? Number(claim.totalPending) || 0 : 0;
-
-                            return (
-                              <div className={`p-3 sm:p-3.5 rounded-xl border transition-all ${
-                                isSubmitted
-                                  ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60'
-                                  : 'bg-slate-50 dark:bg-slate-800/40 border-dashed border-slate-300 dark:border-slate-700'
-                              }`}>
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
-                                      isSubmitted ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
-                                    }`}>
-                                      1
-                                    </div>
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-xs font-black text-slate-900 dark:text-white">സ്വന്തം (Self)</span>
-                                        {isSubmitted ? (
-                                          <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-[9px] font-black px-1.5 py-0.2">
-                                            സമർപ്പിച്ചു ✓
-                                          </Badge>
-                                        ) : (
-                                          <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400">ബാക്കി</span>
-                                        )}
-                                      </div>
-                                      {isSubmitted && claimantName && (
-                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate mt-0.5">
-                                          {claimantName}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-                                  {isSubmitted && token && (
-                                    <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 shrink-0">
-                                      {token}
-                                    </span>
-                                  )}
-                                </div>
-                                {isSubmitted && pending > 0 && (
-                                  <div className="mt-2 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between text-[11px]">
-                                    <span className="text-slate-500 dark:text-slate-400 font-bold">ബാക്കി തുക:</span>
-                                    <span className="font-mono font-black text-[#003366] dark:text-blue-400">₹{pending.toLocaleString('en-IN')}</span>
-                                  </div>
-                                )}
-
-                                {/* Individual Actions for Self */}
-                                {isSubmitted && claim && (
-                                  <div className="mt-2.5 pt-2 border-t border-emerald-200/80 dark:border-emerald-800/60 grid grid-cols-3 gap-1 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handleViewSingleClaim(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-[#003366] hover:bg-[#002244] text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all truncate"
-                                      title={`View Form - ${claimantName}`}
-                                    >
-                                      <Eye className="w-3 h-3 text-amber-300 shrink-0" />
-                                      <span className="truncate">View</span>
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handlePrintSingleClaim(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-blue-600 hover:bg-blue-700 text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all border border-blue-400/40 truncate"
-                                      title={`Print A4 - ${claimantName}`}
-                                    >
-                                      <Printer className="w-3 h-3 text-white shrink-0" />
-                                      <span className="truncate">Print</span>
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handleDownloadSingleClaimPdf(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all border border-emerald-400 truncate"
-                                      title={`Download PDF - ${claimantName}`}
-                                    >
-                                      <Download className="w-3 h-3 text-white shrink-0" />
-                                      <span className="font-black text-white truncate sm:hidden">PDF</span>
-                                      <span className="font-black text-white hidden sm:inline">Download</span>
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })()}
-
-                          {/* Slot 2: Spouse */}
-                          {(() => {
-                            const claim = userSubmittedClaims.find(c => ['Wife', 'Husband', 'Spouse'].includes(c.relation));
-                            const isSubmitted = !!claim;
-                            const relLabel = claim?.relation === 'Husband' ? 'ഭർത്താവ് (Husband)' : 'ഭാര്യ (Wife)';
-                            const claimantName = claim?.claimantName || claim?.spouseName || claim?.userName || claim?.name;
-                            const token = claim?.tokenNo || claim?.serialNo;
-                            const pending = claim ? Number(claim.totalPending) || 0 : 0;
-
-                            return (
-                              <div className={`p-3 sm:p-3.5 rounded-xl border transition-all ${
-                                isSubmitted
-                                  ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60'
-                                  : 'bg-slate-50 dark:bg-slate-800/40 border-dashed border-slate-300 dark:border-slate-700'
-                              }`}>
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
-                                      isSubmitted ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
-                                    }`}>
-                                      2
-                                    </div>
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-xs font-black text-slate-900 dark:text-white">
-                                          {isSubmitted ? relLabel : 'ഭാര്യ / ഭർത്താവ് (Spouse)'}
-                                        </span>
-                                        {isSubmitted ? (
-                                          <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-[9px] font-black px-1.5 py-0.2">
-                                            സമർപ്പിച്ചു ✓
-                                          </Badge>
-                                        ) : (
-                                          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">ചേർക്കാൻ സാധ്യമാണ്</span>
-                                        )}
-                                      </div>
-                                      {isSubmitted && claimantName && (
-                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate mt-0.5">
-                                          {claimantName}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-                                  {isSubmitted && token && (
-                                    <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 shrink-0">
-                                      {token}
-                                    </span>
-                                  )}
-                                </div>
-                                {isSubmitted && pending > 0 && (
-                                  <div className="mt-2 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between text-[11px]">
-                                    <span className="text-slate-500 dark:text-slate-400 font-bold">ബാക്കി തുക:</span>
-                                    <span className="font-mono font-black text-[#003366] dark:text-blue-400">₹{pending.toLocaleString('en-IN')}</span>
-                                  </div>
-                                )}
-
-                                {/* Individual Actions for Spouse */}
-                                {isSubmitted && claim && (
-                                  <div className="mt-2.5 pt-2 border-t border-emerald-200/80 dark:border-emerald-800/60 grid grid-cols-3 gap-1 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handleViewSingleClaim(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-[#003366] hover:bg-[#002244] text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all truncate"
-                                      title={`View Form - ${claimantName}`}
-                                    >
-                                      <Eye className="w-3 h-3 text-amber-300 shrink-0" />
-                                      <span className="truncate">View</span>
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handlePrintSingleClaim(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-blue-600 hover:bg-blue-700 text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all border border-blue-400/40 truncate"
-                                      title={`Print A4 - ${claimantName}`}
-                                    >
-                                      <Printer className="w-3 h-3 text-white shrink-0" />
-                                      <span className="truncate">Print</span>
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handleDownloadSingleClaimPdf(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all border border-emerald-400 truncate"
-                                      title={`Download PDF - ${claimantName}`}
-                                    >
-                                      <Download className="w-3 h-3 text-white shrink-0" />
-                                      <span className="font-black text-white truncate sm:hidden">PDF</span>
-                                      <span className="font-black text-white hidden sm:inline">Download</span>
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })()}
-
-                          {/* Slot 3: Parent */}
-                          {(() => {
-                            const claim = userSubmittedClaims.find(c => ['Mother', 'Father', 'Parent'].includes(c.relation));
-                            const isSubmitted = !!claim;
-                            const relLabel = claim?.relation === 'Mother' ? 'അമ്മ (Mother)' : claim?.relation === 'Father' ? 'അച്ഛൻ (Father)' : 'മാതാവ്/പിതാവ് (Parent)';
-                            const claimantName = claim?.claimantName || claim?.parentName || claim?.userName || claim?.name;
-                            const token = claim?.tokenNo || claim?.serialNo;
-                            const pending = claim ? Number(claim.totalPending) || 0 : 0;
-
-                            return (
-                              <div className={`p-3 sm:p-3.5 rounded-xl border transition-all ${
-                                isSubmitted
-                                  ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60'
-                                  : 'bg-slate-50 dark:bg-slate-800/40 border-dashed border-slate-300 dark:border-slate-700'
-                              }`}>
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
-                                      isSubmitted ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
-                                    }`}>
-                                      3
-                                    </div>
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-xs font-black text-slate-900 dark:text-white">
-                                          {isSubmitted ? relLabel : 'അമ്മ / അച്ഛൻ (Parent)'}
-                                        </span>
-                                        {isSubmitted ? (
-                                          <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-[9px] font-black px-1.5 py-0.2">
-                                            സമർപ്പിച്ചു ✓
-                                          </Badge>
-                                        ) : (
-                                          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">ചേർക്കാൻ സാധ്യമാണ്</span>
-                                        )}
-                                      </div>
-                                      {isSubmitted && claimantName && (
-                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate mt-0.5">
-                                          {claimantName}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-                                  {isSubmitted && token && (
-                                    <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 shrink-0">
-                                      {token}
-                                    </span>
-                                  )}
-                                </div>
-                                {isSubmitted && pending > 0 && (
-                                  <div className="mt-2 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between text-[11px]">
-                                    <span className="text-slate-500 dark:text-slate-400 font-bold">ബാക്കി തുക:</span>
-                                    <span className="font-mono font-black text-[#003366] dark:text-blue-400">₹{pending.toLocaleString('en-IN')}</span>
-                                  </div>
-                                )}
-
-                                {/* Individual Actions for Parent */}
-                                {isSubmitted && claim && (
-                                  <div className="mt-2.5 pt-2 border-t border-emerald-200/80 dark:border-emerald-800/60 grid grid-cols-3 gap-1 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handleViewSingleClaim(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-[#003366] hover:bg-[#002244] text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all truncate"
-                                      title={`View Form - ${claimantName}`}
-                                    >
-                                      <Eye className="w-3 h-3 text-amber-300 shrink-0" />
-                                      <span className="truncate">View</span>
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handlePrintSingleClaim(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-blue-600 hover:bg-blue-700 text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all border border-blue-400/40 truncate"
-                                      title={`Print A4 - ${claimantName}`}
-                                    >
-                                      <Printer className="w-3 h-3 text-white shrink-0" />
-                                      <span className="truncate">Print</span>
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handleDownloadSingleClaimPdf(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all border border-emerald-400 truncate"
-                                      title={`Download PDF - ${claimantName}`}
-                                    >
-                                      <Download className="w-3 h-3 text-white shrink-0" />
-                                      <span className="font-black text-white truncate sm:hidden">PDF</span>
-                                      <span className="font-black text-white hidden sm:inline">Download</span>
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })()}
-
-                          {/* Slots 4–7: Children (Son 1, Son 2, Daughter 1, Daughter 2) — one card per submitted child, or one empty card */}
-                          {(() => {
-                            const kids = userSubmittedClaims.filter(c => isChildRelation(c.relation)).sort((a, b) => familyOrder(a) - familyOrder(b));
-                            return (kids.length ? kids : [null]).map((claim: any, kidIdx: number) => {
-                            const isSubmitted = !!claim;
-                            const relLabel = claim ? relationLabelOf(claim) : 'മക്കൾ (Children)';
-                            const claimantName = claim?.claimantName || claim?.childName || claim?.userName || claim?.name;
-                            const token = claim?.tokenNo || claim?.serialNo;
-                            const pending = claim ? Number(claim.totalPending) || 0 : 0;
-
-                            return (
-                              <div key={claim?.id || `kid-${kidIdx}`} className={`p-3 sm:p-3.5 rounded-xl border transition-all ${
-                                isSubmitted
-                                  ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/60'
-                                  : 'bg-slate-50 dark:bg-slate-800/40 border-dashed border-slate-300 dark:border-slate-700'
-                              }`}>
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
-                                      isSubmitted ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'
-                                    }`}>
-                                      {claim ? childSlotFormNo(childSlotOf(claim)) : '4–7'}
-                                    </div>
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-xs font-black text-slate-900 dark:text-white">
-                                          {isSubmitted ? relLabel : 'മക്കൾ – മകൻ 1/2, മകൾ 1/2 (Children)'}
-                                        </span>
-                                        {isSubmitted ? (
-                                          <Badge className="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-[9px] font-black px-1.5 py-0.2">
-                                            സമർപ്പിച്ചു ✓
-                                          </Badge>
-                                        ) : (
-                                          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">ചേർക്കാൻ സാധ്യമാണ്</span>
-                                        )}
-                                      </div>
-                                      {isSubmitted && claimantName && (
-                                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate mt-0.5">
-                                          {claimantName}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-                                  {isSubmitted && token && (
-                                    <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 shrink-0">
-                                      {token}
-                                    </span>
-                                  )}
-                                </div>
-                                {isSubmitted && pending > 0 && (
-                                  <div className="mt-2 pt-2 border-t border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between text-[11px]">
-                                    <span className="text-slate-500 dark:text-slate-400 font-bold">ബാക്കി തുക:</span>
-                                    <span className="font-mono font-black text-[#003366] dark:text-blue-400">₹{pending.toLocaleString('en-IN')}</span>
-                                  </div>
-                                )}
-
-                                {/* Individual Actions for Child */}
-                                {isSubmitted && claim && (
-                                  <div className="mt-2.5 pt-2 border-t border-emerald-200/80 dark:border-emerald-800/60 grid grid-cols-3 gap-1 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handleViewSingleClaim(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-[#003366] hover:bg-[#002244] text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all truncate"
-                                      title={`View Form - ${claimantName}`}
-                                    >
-                                      <Eye className="w-3 h-3 text-amber-300 shrink-0" />
-                                      <span className="truncate">View</span>
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handlePrintSingleClaim(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-blue-600 hover:bg-blue-700 text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all border border-blue-400/40 truncate"
-                                      title={`Print A4 - ${claimantName}`}
-                                    >
-                                      <Printer className="w-3 h-3 text-white shrink-0" />
-                                      <span className="truncate">Print</span>
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      onClick={() => handleDownloadSingleClaimPdf(claim)}
-                                      className="h-7 sm:h-8 px-1 sm:px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[9.5px] sm:text-[11px] font-black uppercase tracking-tight sm:tracking-wider rounded-lg flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all border border-emerald-400 truncate"
-                                      title={`Download PDF - ${claimantName}`}
-                                    >
-                                      <Download className="w-3 h-3 text-white shrink-0" />
-                                      <span className="font-black text-white truncate sm:hidden">PDF</span>
-                                      <span className="font-black text-white hidden sm:inline">Download</span>
-                                    </Button>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                            });
-                          })()}
-                        </div>
-
-                        {/* Action Buttons & Guidance */}
-                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
-                          <p className="text-[10.5px] sm:text-[11px] text-slate-600 dark:text-slate-400 font-semibold leading-relaxed">
-                            {userSubmittedClaims.length >= MAX_FORMS
-                              ? '✓ ഒരു കുടുംബത്തിലെ പരമാവധി 7 ഫോമുകളും വിജയകരമായി രേഖപ്പെടുത്തിയിട്ടുണ്ട്.'
-                              : userSubmittedClaims.length > 0
-                              ? `✓ ${userSubmittedClaims.length} ഫോം സമർപ്പിച്ചു. ഇനിയും ${MAX_FORMS - userSubmittedClaims.length} കുടുംബാംഗങ്ങളുടെ ഫോമുകൾ കൂടി ചേർക്കാവുന്നതാണ്.`
-                              : '✓ കുടുംബത്തിലെ 7 അംഗങ്ങളുടെ വരെ സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ ഓരോരുത്തർക്കും പ്രത്യേകമായി ഇതിലൂടെ സമർപ്പിക്കാം.'}
-                          </p>
-
-                          {userSubmittedClaims.length === 0 ? (
-                            <Button
-                              onClick={() => setView('support')}
-                              className="h-10 sm:h-11 px-4 sm:px-5 rounded-xl font-black bg-[#003366] hover:bg-[#002244] text-white text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
-                            >
-                              <FileText className="w-4 h-4 text-amber-300" />
-                              <span>സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം പൂരിപ്പിക്കുക</span>
-                            </Button>
-                          ) : userSubmittedClaims.length < MAX_FORMS ? (
-                            <Button
-                              onClick={() => setView('support')}
-                              className="h-10 sm:h-11 px-4 sm:px-5 rounded-xl font-black bg-[#003366] hover:bg-[#002244] text-white text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
-                            >
-                              <Plus className="w-4 h-4 text-amber-300" />
-                              <span>ബാക്കി ഫോമുകൾ ചേർക്കുക ({MAX_FORMS - userSubmittedClaims.length}/{MAX_FORMS})</span>
-                            </Button>
-                          ) : (
-                            <Button
-                              onClick={() => setView('support')}
-                              variant="outline"
-                              className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl font-black border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shrink-0"
-                            >
-                              <Pencil className="w-3.5 h-3.5 text-amber-600" />
-                              <span>സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ തിരുത്തുക</span>
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* COMBINED TOTALS & FINANCIAL SUMMARY CARD (മുഴുവൻ തുകയുടെയും വിവരങ്ങൾ) */}
-                    <div className="w-full bg-gradient-to-br from-[#002244] via-[#003366] to-slate-900 rounded-xl sm:rounded-3xl p-3.5 sm:p-6 text-white space-y-3.5 sm:space-y-5 shadow-lg sm:shadow-xl relative overflow-hidden border border-white/10">
-                      <div className="absolute top-0 right-0 w-36 h-36 bg-amber-400/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-2xl pointer-events-none" />
-                      
-                      {/* Section Header - Summary Only */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-white/10 pb-3 sm:pb-4">
-                        <div className="flex items-center gap-2.5 sm:gap-3">
-                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-400/20 text-amber-300 border border-amber-400/30 flex items-center justify-center shrink-0 shadow-inner">
-                            <LayoutDashboard className="w-4 h-4 sm:w-5 sm:h-5" />
-                          </div>
-                          <div>
-                            <h3 className="text-xs sm:text-base font-black uppercase tracking-tight text-white flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                              <span>മുഴുവൻ തുകയുടെയും വിവരങ്ങൾ</span>
-                              <Badge className="bg-amber-400 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 tracking-wider">
-                                {userSubmittedClaims.length} Form{userSubmittedClaims.length > 1 ? 's' : ''}
-                              </Badge>
-                            </h3>
-                            <p className="text-[9.5px] sm:text-[11px] font-bold text-slate-300 uppercase tracking-wider">
-                              Combined Totals & Financial Statement Breakdown
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* KPI Metric Summary Blocks */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
-                        <div className="bg-white/10 backdrop-blur-xs rounded-xl sm:rounded-2xl p-3 sm:p-4 border border-white/10 flex flex-col justify-between min-w-0 sm:gap-2">
-                          <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-normal sm:tracking-wide text-amber-300 leading-snug break-words">
-                            ആകെ ബാക്കി തുക <span className="text-[9px] sm:text-[10px] font-bold text-amber-200/80 block sm:inline sm:ml-1">(Balance as stated)</span>
-                          </p>
-                          <p className="text-xl sm:text-xl md:text-2xl lg:text-3xl font-black text-amber-300 tracking-tight font-mono my-0.5 sm:my-0 break-words">
-                            ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPending) || 0), 0).toLocaleString('en-IN')}
-                          </p>
-                          <span className="text-[9px] text-slate-300 font-bold block leading-tight">Balance as stated by member</span>
-                        </div>
-
-                        <div className="bg-white/5 rounded-xl sm:rounded-2xl p-3 sm:p-4 border border-white/5 flex flex-col justify-between min-w-0 sm:gap-2">
-                          <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-normal sm:tracking-wide text-slate-300 leading-snug break-words">
-                            ആകെ നൽകിയ തുക <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 block sm:inline sm:ml-1">(Consignment Advance Paid)</span>
-                          </p>
-                          <p className="text-lg sm:text-lg md:text-xl lg:text-2xl font-black text-white tracking-tight font-mono my-0.5 sm:my-0 break-words">
-                            ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPaid) || 0), 0).toLocaleString('en-IN')}
-                          </p>
-                          <span className="text-[9px] text-slate-400 font-bold block leading-tight">As stated by member (not yet verified)</span>
-                        </div>
-
-                        <div className="bg-white/5 rounded-xl sm:rounded-2xl p-3 sm:p-4 border border-white/5 flex flex-col justify-between min-w-0 sm:gap-2">
-                          <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-normal sm:tracking-wide text-slate-300 leading-snug break-words">
-                            ആകെ ലഭിച്ച തുക <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 block sm:inline sm:ml-1">(Total Received)</span>
-                          </p>
-                          <p className="text-lg sm:text-lg md:text-xl lg:text-2xl font-black text-emerald-300 tracking-tight font-mono my-0.5 sm:my-0 break-words">
-                            ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalReceived) || 0), 0).toLocaleString('en-IN')}
-                          </p>
-                          <span className="text-[9px] text-slate-400 font-bold block leading-tight">Amount received, as stated by member</span>
-                        </div>
-                      </div>
-
-                      {/* Individual Claimants Detailed Breakdown List */}
-                      {userSubmittedClaims.length > 0 ? (
-                        <div className="space-y-2 pt-1">
-                          <div className="flex items-center justify-between">
-                            <p className="text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300">
-                              വ്യക്തിഗത സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ ({userSubmittedClaims.length}/{MAX_FORMS} Forms)
-                            </p>
-                            <span className="text-[9px] text-slate-300 font-bold">
-                              Serial Token & Breakdown
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-1 gap-2 sm:gap-2.5">
-                            {userSubmittedClaims.map((claim, idx) => {
-                              const name = claim.userName || claim.claimantName || claim.name || claim.spouseName || claim.parentName || claim.childName || claim.selfName || claim.personalDetails?.fullName || (claim.relation === 'Self' ? user.name : '') || `അംഗം ${idx + 1}`;
-                              let rel = claim.relation || (idx === 0 ? 'Self' : `അംഗം ${idx + 1}`);
-                              let relMalayalam = rel;
-                              if (rel.toLowerCase() === 'self') relMalayalam = 'സ്വന്തം (Self)';
-                              else if (rel.toLowerCase() === 'wife') relMalayalam = 'ഭാര്യ (Wife)';
-                              else if (rel.toLowerCase() === 'husband') relMalayalam = 'ഭർത്താവ് (Husband)';
-                              else if (rel.toLowerCase() === 'spouse') relMalayalam = 'ഭാര്യ/ഭർത്താവ് (Spouse)';
-                              else if (rel.toLowerCase() === 'mother') relMalayalam = 'അമ്മ (Mother)';
-                              else if (rel.toLowerCase() === 'father') relMalayalam = 'അച്ഛൻ (Father)';
-                              else if (rel.toLowerCase() === 'parent') relMalayalam = 'മാതാവ്/പിതാവ് (Parent)';
-                              else if (rel.toLowerCase() === 'son') relMalayalam = 'മകൻ (Son)';
-                              else if (rel.toLowerCase() === 'daughter') relMalayalam = 'മകൾ (Daughter)';
-                              else if (rel.toLowerCase() === 'child') relMalayalam = 'മകൻ/മകൾ (Child)';
-
-                              const paid = Number(claim.totalPaid) || 0;
-                              const rec = Number(claim.totalReceived) || 0;
-                              const pend = Number(claim.totalPending) || 0;
-                              const serial = claim.tokenNo || claim.serialNo || claim.serialNumber || `#${idx + 1}`;
-                              const indMobile = claim.individualMobile || claim.memberMobile || (claim.relation === 'Self' ? (claim.userMobile || user.mobile) : '');
-                              const hrId = claim.highrichId;
-
-                              return (
-                                <div key={claim.id || idx} className="bg-white/10 hover:bg-white/15 transition-colors rounded-xl sm:rounded-2xl p-3 sm:p-4 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-3">
-                                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center shrink-0 shadow-xs">
-                                      {idx + 1}
-                                    </div>
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <Badge className="bg-blue-500/30 text-blue-200 border border-blue-400/40 text-[9px] font-black uppercase px-1.5 sm:px-2 py-0.5">
-                                          {relMalayalam}
-                                        </Badge>
-                                        <Badge className="bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[9px] font-mono font-black px-1.5 py-0.5">
-                                          {serial}
-                                        </Badge>
-                                        <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] font-black uppercase px-1.5 py-0.5">
-                                          സമർപ്പിച്ചു ✓
-                                        </Badge>
-                                      </div>
-                                      <p className="text-xs sm:text-sm font-black text-white truncate mt-1">
-                                        {name}
-                                      </p>
-                                      {(indMobile || hrId) && (
-                                        <p className="text-[9.5px] sm:text-[10px] text-slate-300 font-mono mt-0.5 flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                                          {indMobile && <span>📱 {indMobile}</span>}
-                                          {hrId && <span className="text-amber-200 font-black">ID: {hrId}</span>}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-6 w-full sm:w-auto sm:shrink-0 pt-2 sm:pt-0 border-t border-white/10 sm:border-t-0">
-                                    <div className="text-left sm:text-right sm:shrink-0">
-                                      <span className="text-[8px] sm:text-[9px] text-slate-300 font-bold block uppercase sm:whitespace-nowrap">നൽകിയത് / ലഭിച്ചത്</span>
-                                      <span className="text-[11px] sm:text-xs font-mono font-bold text-slate-200 block sm:whitespace-nowrap">
-                                        ₹{paid.toLocaleString('en-IN')} / ₹{rec.toLocaleString('en-IN')}
-                                      </span>
-                                    </div>
-                                    <div className="text-right sm:shrink-0">
-                                      <span className="text-[8px] sm:text-[9px] text-amber-300 font-black block uppercase sm:whitespace-nowrap">ബാക്കി തുക</span>
-                                      <span className="text-xs sm:text-base font-mono font-black text-amber-300 block sm:whitespace-nowrap">
-                                        ₹{pend.toLocaleString('en-IN')}
-                                      </span>
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="p-3.5 sm:p-4 bg-white/5 rounded-xl sm:rounded-2xl text-center space-y-2 border border-white/5">
-                          <p className="text-xs font-bold text-slate-300">
-                            സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ സമർപ്പിച്ച ശേഷം ഓരോ വ്യക്തിയുടെയും ആകെ തുക വിവരങ്ങൾ ഇവിടെ പൂർണ്ണമായി ലഭ്യമാകും.
-                          </p>
-                          <Button
-                            size="sm"
-                            onClick={() => setView('support')}
-                            className="bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-xs uppercase tracking-wider rounded-xl px-4 py-2"
-                          >
-                            ഫോം പൂരിപ്പിക്കുക
-                          </Button>
-                        </div>
-                      )}
-
-                      {/* Financial Note Footer */}
-                      <div className="pt-2 border-t border-white/10">
-                        <p className="text-[10px] text-slate-300 font-bold">
-                          ✓ നിങ്ങൾ രേഖപ്പെടുത്തിയ തുക. കമ്പനി പരിശോധനയ്ക്ക് ശേഷം ശരിയായ തുക ഇവിടെ കാണിക്കും.
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Billing & Payment Receipts */}
-                    <PaymentReceipts user={user} />
                   </div>
-                )}
-              </div>
-            </div>
+
+                  {/* 5. BOTTOM TILES: District helpdesk + account */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={openDistrictHelpdesk}
+                      className="rounded-2xl p-4 bg-white text-slate-900 border border-slate-200 shadow-sm flex flex-col items-start gap-1.5 hover:bg-slate-50 active:scale-[0.99] transition-all cursor-pointer text-left"
+                    >
+                      <MessageCircle className="w-6 h-6 text-emerald-600" />
+                      <span className="text-sm font-black leading-snug">ജില്ലാ ഹെൽപ്‌ഡെസ്ക് (WhatsApp)</span>
+                      <span className="text-xs font-bold text-slate-500">{distInfo.name}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowAccountMenu(!showAccountMenu)}
+                      className={`rounded-2xl p-4 border shadow-sm flex flex-col items-start gap-1.5 active:scale-[0.99] transition-all cursor-pointer text-left ${showAccountMenu ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50'}`}
+                    >
+                      <LogOut className={`w-6 h-6 ${showAccountMenu ? 'text-amber-300' : 'text-rose-600'}`} />
+                      <span className="text-sm font-black leading-snug">പാസ്‌വേഡ് / Logout</span>
+                      <span className={`text-xs font-bold ${showAccountMenu ? 'text-slate-300' : 'text-slate-500'}`}>പ്രൊഫൈൽ, അക്കൗണ്ട്</span>
+                    </button>
+                  </div>
+                  {showAccountMenu && (
+                    <div className="rounded-2xl p-3 bg-white border border-slate-200 shadow-sm grid grid-cols-1 gap-2">
+                      <Button
+                        onClick={() => setIsEditingProfile(true)}
+                        className="w-full h-12 rounded-xl font-black bg-[#142039] hover:bg-[#1f3055] text-white text-sm flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4 text-amber-300" /> പ്രൊഫൈൽ / പാസ്‌വേഡ് മാറ്റുക
+                      </Button>
+                      {isStaffUser && (
+                        <Button
+                          onClick={() => setView(user.role === 'operator' ? 'operator' : 'admin')}
+                          className="w-full h-12 rounded-xl font-black bg-[#0054A6] hover:bg-[#004ca0] text-white text-sm cursor-pointer"
+                        >
+                          Open Dashboard
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        onClick={() => setView('login')}
+                        className="bg-white hover:bg-slate-100 w-full h-12 rounded-xl font-black border-2 border-slate-300 text-slate-900 text-sm cursor-pointer"
+                      >
+                        Change Account
+                      </Button>
+                      <Button
+                        onClick={handleLogout}
+                        className="w-full h-12 rounded-xl font-black bg-rose-600 hover:bg-rose-700 text-white text-sm flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" /> Sign Out
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              );
+            })()
           )}
 
           {/* Claim Form Live Preview Modal */}
@@ -5298,7 +4623,7 @@ export default function App() {
             const activeClaim = isSingle ? userSubmittedClaims[previewModalClaimIndex] : null;
             const isSelf = !activeClaim?.relation || activeClaim?.relation === 'Self';
             const claimantName = isSingle
-              ? (activeClaim.userName || activeClaim.claimantName || activeClaim.name || activeClaim.spouseName || activeClaim.parentName || activeClaim.childName || (isSelf ? user.name : '') || 'Claimant')
+              ? (activeClaim.userName || activeClaim.claimantName || activeClaim.name || activeClaim.spouseName || activeClaim.parentName || activeClaim.childName || (isSelf ? user.name : '') || 'അംഗം')
               : user.name;
             const relBadge = isSingle
               ? (activeClaim.relation === 'Self' ? 'Self (സ്വന്തം)' :
@@ -5306,7 +4631,7 @@ export default function App() {
                  activeClaim.relation === 'Husband' ? 'Husband (ഭർത്താവ്)' :
                  activeClaim.relation === 'Father' ? 'Father (പിതാവ്)' :
                  activeClaim.relation === 'Mother' ? 'Mother (മാതാവ്)' :
-                 isChildRelation(activeClaim.relation) ? relationLabelOf(activeClaim) : (activeClaim.relation || 'Claimant'))
+                 isChildRelation(activeClaim.relation) ? relationLabelOf(activeClaim) : (activeClaim.relation || 'അംഗം'))
               : `All Family Members (${userSubmittedClaims.length})`;
 
             return (
@@ -5385,7 +4710,7 @@ export default function App() {
                       </span>
                       {userSubmittedClaims.map((claimItem, cIdx) => {
                         const isClaimSelf = !claimItem.relation || claimItem.relation === 'Self';
-                        const cName = claimItem.userName || claimItem.claimantName || claimItem.name || claimItem.spouseName || claimItem.parentName || claimItem.childName || (isClaimSelf ? user.name : '') || `Claimant ${cIdx + 1}`;
+                        const cName = claimItem.userName || claimItem.claimantName || claimItem.name || claimItem.spouseName || claimItem.parentName || claimItem.childName || (isClaimSelf ? user.name : '') || `അംഗം ${cIdx + 1}`;
                         const cRel = claimItem.relation === 'Self' ? 'Self' :
                           claimItem.relation === 'Wife' ? 'Wife' :
                           claimItem.relation === 'Husband' ? 'Husband' :
