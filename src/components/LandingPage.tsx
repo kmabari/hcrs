@@ -3053,7 +3053,7 @@ export default function LandingPage({
                             മെമ്പർഷിപ്പ് ആക്ടീവ് ആണ് (Active Official Member)
                           </div>
                           <p className="text-slate-500 text-[11px] font-normal leading-normal">
-                            ക്ലെയിം വിവരങ്ങൾ രേഖപ്പെടുത്തുന്നതിനായി നിങ്ങളുടെ രഹസ്യ PIN നൽകാവുന്നതാണ്.
+                            സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ രേഖപ്പെടുത്തുന്നതിനായി നിങ്ങളുടെ രഹസ്യ PIN നൽകാവുന്നതാണ്.
                           </p>
                         </div>
 

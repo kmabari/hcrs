@@ -697,7 +697,7 @@ function CompanyVerifiedBlock({ claim }: { claim: any }) {
         <div><span className="text-[10px] text-slate-500 font-bold block">Balance as per Company Records</span><span className="font-black text-emerald-800">{money(cv.finalNetBalance)}</span></div>
         <div><span className="text-[10px] text-slate-500 font-bold block">Verification Ref / Verified on</span><span className="font-mono font-bold break-all">{cv.bankRef || '—'} {cv.auditDate ? `• ${fmtDate(cv.auditDate)}` : ''}</span></div>
       </div>
-      <p className="mt-1.5 text-[10px] text-slate-600">ഈ തുക അച്ചടിച്ച ക്ലെയിം ഫോമിന്റെ Section 4-ൽ ഉണ്ട്. Print / Download ചെയ്യുമ്പോൾ ലഭിക്കും.</p>
+      <p className="mt-1.5 text-[10px] text-slate-600">ഈ തുക അച്ചടിച്ച ഫോമിന്റെ Section 4-ൽ ഉണ്ട്. Print / Download ചെയ്യുമ്പോൾ ലഭിക്കും.</p>
     </div>
   );
 }
@@ -3413,8 +3413,8 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 </Label>
                 <p className="text-[10px] sm:text-[11px] font-semibold text-slate-600">
                   {t(
-                    'Select your preference regarding settlement or company continuation:',
-                    'സെറ്റിൽമെന്റ് അല്ലെങ്കിൽ കമ്പനി തുടർപ്രവർത്തനവുമായി ബന്ധപ്പെട്ട് താങ്കളുടെ മുൻഗണന തിരഞ്ഞെടുക്കുക:'
+                    'Select your preference regarding receiving the balance or company continuation:',
+                    'ബാക്കി തുക ലഭിക്കുന്നതിനോ കമ്പനിയുടെ തുടർപ്രവർത്തനത്തിനോ ഉള്ള താങ്കളുടെ താൽപ്പര്യം തിരഞ്ഞെടുക്കുക:'
                   )}
                 </p>
               </div>
@@ -3423,10 +3423,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                 {[
                   {
                     id: 'settlement',
-                    ml: 'ബാലൻസ് തുക ലഭിച്ചാൽ settlement ചെയ്ത് account closure ചെയ്യാൻ താൽപര്യപ്പെടുന്നു',
-                    en: 'Settlement and closure after receiving pending balance',
-                    shortMl: 'സെറ്റിൽമെന്റും അക്കൗണ്ട് ക്ലോസ് ചെയ്യലും',
-                    shortEn: 'Settlement and closure'
+                    ml: 'ബാക്കി തുക ലഭിച്ചാൽ പിന്മാറാൻ താൽപ്പര്യം',
+                    en: 'Withdraw after receiving the balance amount',
+                    shortMl: 'ബാക്കി തുക ലഭിച്ചാൽ പിന്മാറൽ',
+                    shortEn: 'Withdraw after balance'
                   },
                   {
                     id: 'wait',
@@ -3607,10 +3607,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     “In the context of the ongoing legal proceedings, as the complete official records regarding the Advance Payment made by me to HIGHRICH ONLINE SHOPPE PVT. LTD. are not readily available at present, I am submitting this information based on the documents, details, and knowledge available to me.
                   </p>
                   <p>
-                    I confirm that the Advance Paid, Cumulative Returns Received, and Final Net Balance stated by me are true and correct to the best of my knowledge and available records. However, these amounts and particulars are subject to verification and final reconciliation with the official books of accounts and bank records of HIGHRICH ONLINE SHOPPE PVT. LTD., and necessary legal approvals.
+                    I confirm that the Advance Paid, Amount Received, and Final Net Balance stated by me are true and correct to the best of my knowledge and available records. However, these amounts and particulars are subject to verification and final reconciliation with the official books of accounts and bank records of HIGHRICH ONLINE SHOPPE PVT. LTD., and necessary legal approvals.
                   </p>
                   <p>
-                    This verification form is submitted in the context of ongoing legal proceedings to facilitate legally permissible steps regarding the funds deposited before the Hon’ble Court / Competent Authority. I understand and affirm that this form is submitted voluntarily with my free will and consent, and that further actions are subject to pending cases, verification, reconciliation, and orders of the concerned Hon’ble Court / Competent Authority.”
+                    As the matter is presently pending before the Hon’ble Court, this statement is submitted to record my financial entitlement accurately, so that it may be used, as and when required and in accordance with the progress of the proceedings, to receive the same, whether from the Company or from the Competent Authority. I understand and affirm that this form is submitted voluntarily with my free will and consent, and that further actions are subject to pending cases, verification, reconciliation, and orders of the concerned Hon’ble Court / Competent Authority.”
                   </p>
                 </>
               ) : (
@@ -3619,10 +3619,10 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     “നിലവിലുള്ള നിയമനടപടികളുടെ പശ്ചാത്തലത്തിൽ HIGHRICH ONLINE SHOPPE PVT. LTD.-ൽ ഞാൻ നടത്തിയ Advance Payment സംബന്ധിച്ച പൂർണ്ണമായ ഔദ്യോഗിക വിവരങ്ങൾ നിലവിൽ ലഭ്യമല്ലാത്തതിനാൽ, എനിക്ക് ലഭ്യമായ രേഖകളും വിവരങ്ങളും എന്റെ അറിവും അടിസ്ഥാനമാക്കിയാണ് ഈ വിവരങ്ങൾ സമർപ്പിക്കുന്നത്.
                   </p>
                   <p>
-                    ഞാൻ രേഖപ്പെടുത്തിയ Advance Paid, Cumulative Returns Received, Final Net Balance എന്നിവ എന്റെ അറിവിലും കൈവശമുള്ള രേഖകളിലും ശരിയാണെന്ന് സ്ഥിരീകരിക്കുന്നു. എന്നാൽ ഈ തുകകളും വിവരങ്ങളും HIGHRICH ONLINE SHOPPE PVT. LTD.-ന്റെ ഔദ്യോഗിക അക്കൗണ്ട് പുസ്തകങ്ങൾ, ബാങ്ക് രേഖകൾ എന്നിവയുമായി പരിശോധനയ്ക്കും അന്തിമ reconciliation-നും, ആവശ്യമായ നിയമപരമായ അനുമതികൾക്കും വിധേയമായിരിക്കും.
+                    ഞാൻ രേഖപ്പെടുത്തിയ Advance Paid, Amount Received, Final Net Balance എന്നിവ എന്റെ അറിവിലും കൈവശമുള്ള രേഖകളിലും ശരിയാണെന്ന് സ്ഥിരീകരിക്കുന്നു. എന്നാൽ ഈ തുകകളും വിവരങ്ങളും HIGHRICH ONLINE SHOPPE PVT. LTD.-ന്റെ ഔദ്യോഗിക അക്കൗണ്ട് പുസ്തകങ്ങൾ, ബാങ്ക് രേഖകൾ എന്നിവയുമായി പരിശോധനയ്ക്കും അന്തിമ reconciliation-നും, ആവശ്യമായ നിയമപരമായ അനുമതികൾക്കും വിധേയമായിരിക്കും.
                   </p>
                   <p>
-                    നിലവിലുള്ള നിയമനടപടികളുടെ സാഹചര്യത്തിൽ, Hon'ble Court / Competent Authority മുമ്പാകെ നിക്ഷേപിച്ചിരിക്കുന്ന തുകകളുമായി ബന്ധപ്പെട്ട നിയമപരമായി അനുവദനീയമായ നടപടികൾ സുഗമമാക്കുന്നതിനായാണ് ഈ verification form സമർപ്പിക്കുന്നത്. ഈ form ഞാൻ സ്വമേധയാ, എന്റെ സമ്മതപ്രകാരം സമർപ്പിക്കുന്നതാണെന്നും, ഇതിനെ തുടർന്നുള്ള നടപടികൾ നിലവിലുള്ള കേസുകൾ, പരിശോധന, reconciliation, ബന്ധപ്പെട്ട കോടതി / Competent Authority ഉത്തരവുകൾ എന്നിവയ്ക്ക് വിധേയമാണെന്നും ഞാൻ മനസ്സിലാക്കുന്നു.”
+                    നിലവിൽ കേസുകൾ കോടതിയുടെ പരിഗണനയിലായതിനാൽ, കേസിന്റെ നീക്കങ്ങൾക്ക് അനുസരിച്ച് കമ്പനിയിൽ നിന്നായാലും Competent Authority-യിൽ നിന്നായാലും, എന്റെ സാമ്പത്തിക അവകാശം കൃത്യമായി രേഖപ്പെടുത്തി വെക്കാനും, ആവശ്യം വരുന്ന മുറയ്ക്ക് അത് ലഭിക്കുന്നതിനായി ഉപയോഗിക്കാനുമാണ് ഈ സ്റ്റേറ്റ്മെന്റ് സമർപ്പിക്കുന്നത്. ഈ സ്റ്റേറ്റ്മെന്റ് ഞാൻ സ്വമേധയാ, എന്റെ സമ്മതപ്രകാരം സമർപ്പിക്കുന്നതാണെന്നും, ഇതിനെ തുടർന്നുള്ള നടപടികൾ നിലവിലുള്ള കേസുകൾ, പരിശോധന, reconciliation, ബന്ധപ്പെട്ട കോടതി / Competent Authority ഉത്തരവുകൾ എന്നിവയ്ക്ക് വിധേയമാണെന്നും ഞാൻ മനസ്സിലാക്കുന്നു.”
                   </p>
                 </>
               )}
@@ -4062,7 +4062,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                       <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.015] to-transparent pointer-events-none" />
                       
                       <p className="text-[9.5px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1 font-sans">
-                        ക്ലെയിം സീരിയൽ നമ്പർ
+                        ഫോം സീരിയൽ നമ്പർ
                       </p>
                       <h2 className="text-[#FF1493] text-5xl font-black tracking-tighter drop-shadow-[0_4px_10px_rgba(255,20,147,0.55)] font-mono my-2.5">
                         #{token}
@@ -4129,11 +4129,11 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
           
           {remainingSlots > 0 ? (
             <p className="text-amber-900 bg-amber-50 p-3 rounded-xl border border-amber-300 mt-2 font-extrabold leading-relaxed">
-              താങ്കളുടെ കുടുംബാംഗങ്ങൾക്കായി ബാക്കിയുള്ള <strong>{remainingSlots} പേരുടെ ക്ലെയിം ഫോമുകൾ</strong> എപ്പോൾ വേണമെങ്കിലും പൂരിപ്പിച്ചു സമർപ്പിക്കാവുന്നതാണ്!
+              താങ്കളുടെ കുടുംബാംഗങ്ങൾക്കായി ബാക്കിയുള്ള <strong>{remainingSlots} പേരുടെ സ്റ്റേറ്റ്മെന്റ് ഫോമുകൾ</strong> എപ്പോൾ വേണമെങ്കിലും പൂരിപ്പിച്ചു സമർപ്പിക്കാവുന്നതാണ്!
             </p>
           ) : (
             <p className="text-emerald-900 bg-emerald-100 p-4 rounded-xl border border-emerald-300 mt-2 font-extrabold">
-              താങ്കളുടെ ലോഗിൻ വഴിയുള്ള പരമാവധി 4 ക്ലെയിം കാർഡുകളും പൂർണ്ണമായി സമർപ്പിച്ചു കഴിഞ്ഞു.
+              താങ്കളുടെ ലോഗിൻ വഴിയുള്ള പരമാവധി 7 ഫോമുകളും പൂർണ്ണമായി സമർപ്പിച്ചു കഴിഞ്ഞു.
             </p>
           )}
           <p className="text-[10px] text-slate-700 font-bold leading-normal mt-2 pt-1 border-t border-slate-200">
@@ -4156,7 +4156,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   } else if (submittedClaims && submittedClaims.length > 0) {
                     downloadCourtComboPdf(user, submittedClaims);
                   } else {
-                    toast.info('ക്ലെയിം വിവരങ്ങൾ ലഭ്യമല്ല');
+                    toast.info('ഫോം വിവരങ്ങൾ ലഭ്യമല്ല');
                   }
                 } catch (e) {
                   if (submittedClaims && submittedClaims.length > 0) {
@@ -4461,7 +4461,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                   {t('1. Self', '1. സ്വന്തം വിവരങ്ങൾ')}
                 </h3>
                 <p className="text-[9px] sm:text-xs font-bold text-amber-900 uppercase tracking-wider break-words">
-                  {t('Primary Member Claim & Profile Details', 'പ്രധാന വ്യക്തിയുടെ ക്ലെയിം & വ്യക്തിഗത വിവരങ്ങൾ')}
+                  {t('Primary Member Statement & Profile Details', 'പ്രധാന വ്യക്തിയുടെ സ്റ്റേറ്റ്മെന്റ് & വ്യക്തിഗത വിവരങ്ങൾ')}
                 </p>
               </div>
             </div>
@@ -4969,7 +4969,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
             <Users className="w-4 h-4 sm:w-5 sm:h-5 text-brand-magenta shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h4 className="text-[11.5px] sm:text-xs font-black text-slate-900 uppercase tracking-wide">
-                {t('Family Members Claim (Optional - Fill only if applicable)', 'കുടുംബാംഗങ്ങളുടെ ക്ലെയിം (ആവശ്യമെങ്കിൽ മാത്രം പൂരിപ്പിക്കുക - ഓപ്ഷണൽ)')}
+                {t('Family Members Statement (Optional - Fill only if applicable)', 'കുടുംബാംഗങ്ങളുടെ സ്റ്റേറ്റ്മെന്റ് (ആവശ്യമെങ്കിൽ മാത്രം പൂരിപ്പിക്കുക - ഓപ്ഷണൽ)')}
               </h4>
               <p className="text-slate-700 font-bold text-[11px] sm:text-xs leading-relaxed">
                 {t(

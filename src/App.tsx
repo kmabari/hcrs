@@ -4472,13 +4472,13 @@ export default function App() {
                           </div>
                           <div className="min-w-0">
                             <h4 className="text-xs sm:text-sm font-black uppercase tracking-tight text-white flex flex-wrap items-center gap-1.5 sm:gap-2 truncate">
-                              <span>കൺസൈൻമെന്റ് അഡ്വാൻസ് റീഫണ്ട് ഫോം</span>
+                              <span>സ്റ്റേറ്റ്മെന്റ് &amp; വെരിഫിക്കേഷൻ ഫോം</span>
                               <Badge className="bg-amber-400 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 tracking-wider whitespace-nowrap shrink-0">
-                                {userSubmittedClaims.length > 0 ? `കോർട്ട് റെക്കോർഡ് (${userSubmittedClaims.length} പേജ്)` : 'ഔദ്യോഗിക ഫോം'}
+                                {userSubmittedClaims.length > 0 ? `സ്റ്റേറ്റ്മെന്റ് (${userSubmittedClaims.length} പേജ്)` : 'ഔദ്യോഗിക ഫോം'}
                               </Badge>
                             </h4>
                             <p className="text-[9.5px] sm:text-[10px] font-bold text-slate-300 uppercase tracking-wider truncate">
-                              Consignment Advance Court & Admin Verified Statement
+                              Member Statement & Verification Form
                             </p>
                           </div>
                         </div>
@@ -4516,7 +4516,7 @@ export default function App() {
                           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-slate-900 p-2.5 sm:p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
                             <div className="flex flex-wrap items-center gap-2">
                               <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 bg-blue-50 dark:bg-blue-950/40 rounded-lg border border-blue-200 dark:border-blue-900/40 text-left shrink-0">
-                                <span className="text-[10px] font-extrabold text-slate-600 dark:text-slate-400 uppercase whitespace-nowrap">ആകെ ബാലൻസ്:</span>
+                                <span className="text-[10px] font-extrabold text-slate-600 dark:text-slate-400 uppercase whitespace-nowrap">ആകെ ബാക്കി തുക (അംഗം രേഖപ്പെടുത്തിയത്):</span>
                                 <span className="text-xs font-black font-mono text-[#003366] dark:text-blue-400 whitespace-nowrap">
                                   ₹{userSubmittedClaims.reduce((s, c) => s + (Number(c.totalPending) || 0), 0).toLocaleString('en-IN')}
                                 </span>
@@ -4618,7 +4618,7 @@ export default function App() {
                       ) : (
                         <div className="p-6 text-center space-y-3 bg-slate-50 dark:bg-slate-900/60">
                           <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold leading-relaxed max-w-md mx-auto">
-                            ക്ലെയിം വിവരങ്ങൾ രേഖപ്പെടുത്തിയ ശേഷം കോർട്ടിലേക്കും അഡ്മിൻ പാനലിലേക്കുമുള്ള ഔദ്യോഗിക ഫോം (Court Statement Record) ഇവിടെ നേരിട്ട് ലഭ്യമാകുന്നതാണ്.
+                            സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ രേഖപ്പെടുത്തിയ ശേഷം പ്രിന്റ് എടുക്കാവുന്ന ഫോം (Member Statement) ഇവിടെ നേരിട്ട് ലഭ്യമാകുന്നതാണ്.
                           </p>
                           <Button
                             onClick={() => setView('support')}
@@ -4641,7 +4641,7 @@ export default function App() {
                           </div>
                           <div>
                             <h4 className="text-xs sm:text-sm font-black uppercase tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                              <span>കുടുംബാംഗങ്ങളുടെ ക്ലെയിം ഫോമുകൾ</span>
+                              <span>കുടുംബാംഗങ്ങളുടെ സ്റ്റേറ്റ്മെന്റ് ഫോമുകൾ</span>
                               <Badge className={`text-[9.5px] sm:text-[10px] font-black uppercase px-2 py-0.5 tracking-wider ${
                                 userSubmittedClaims.length >= 1
                                   ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
@@ -4653,7 +4653,7 @@ export default function App() {
                               </Badge>
                             </h4>
                             <p className="text-[9.5px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                              Family / Combo Claims • Max 4 Persons
+                              Family Statements • Up to 7 forms
                             </p>
                           </div>
                         </div>
@@ -5086,8 +5086,8 @@ export default function App() {
                             {userSubmittedClaims.length >= MAX_FORMS
                               ? '✓ ഒരു കുടുംബത്തിലെ പരമാവധി 7 ഫോമുകളും വിജയകരമായി രേഖപ്പെടുത്തിയിട്ടുണ്ട്.'
                               : userSubmittedClaims.length > 0
-                              ? `✓ ${userSubmittedClaims.length} ക്ലെയിം സമർപ്പിച്ചു. ഇനിയും ${MAX_FORMS - userSubmittedClaims.length} കുടുംബാംഗങ്ങളുടെ ഫോമുകൾ കൂടി ചേർക്കാവുന്നതാണ്.`
-                              : '✓ കുടുംബത്തിലെ 7 അംഗങ്ങളുടെ വരെ ക്ലെയിം വിവരങ്ങൾ ഓരോരുത്തർക്കും പ്രത്യേകമായി ഇതിലൂടെ സമർപ്പിക്കാം.'}
+                              ? `✓ ${userSubmittedClaims.length} ഫോം സമർപ്പിച്ചു. ഇനിയും ${MAX_FORMS - userSubmittedClaims.length} കുടുംബാംഗങ്ങളുടെ ഫോമുകൾ കൂടി ചേർക്കാവുന്നതാണ്.`
+                              : '✓ കുടുംബത്തിലെ 7 അംഗങ്ങളുടെ വരെ സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ ഓരോരുത്തർക്കും പ്രത്യേകമായി ഇതിലൂടെ സമർപ്പിക്കാം.'}
                           </p>
 
                           {userSubmittedClaims.length === 0 ? (
@@ -5113,7 +5113,7 @@ export default function App() {
                               className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl font-black border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shrink-0"
                             >
                               <Pencil className="w-3.5 h-3.5 text-amber-600" />
-                              <span>ക്ലെയിം വിവരങ്ങൾ തിരുത്തുക</span>
+                              <span>സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ തിരുത്തുക</span>
                             </Button>
                           )}
                         </div>
@@ -5134,7 +5134,7 @@ export default function App() {
                             <h3 className="text-xs sm:text-base font-black uppercase tracking-tight text-white flex items-center gap-1.5 sm:gap-2 flex-wrap">
                               <span>മുഴുവൻ തുകയുടെയും വിവരങ്ങൾ</span>
                               <Badge className="bg-amber-400 text-slate-950 text-[9px] font-black uppercase px-2 py-0.5 tracking-wider">
-                                {userSubmittedClaims.length} Claim{userSubmittedClaims.length > 1 ? 's' : ''}
+                                {userSubmittedClaims.length} Form{userSubmittedClaims.length > 1 ? 's' : ''}
                               </Badge>
                             </h3>
                             <p className="text-[9.5px] sm:text-[11px] font-bold text-slate-300 uppercase tracking-wider">
@@ -5264,7 +5264,7 @@ export default function App() {
                       ) : (
                         <div className="p-3.5 sm:p-4 bg-white/5 rounded-xl sm:rounded-2xl text-center space-y-2 border border-white/5">
                           <p className="text-xs font-bold text-slate-300">
-                            ക്ലെയിം വിവരങ്ങൾ സമർപ്പിച്ച ശേഷം ഓരോ വ്യക്തിയുടെയും ആകെ തുക വിവരങ്ങൾ ഇവിടെ പൂർണ്ണമായി ലഭ്യമാകും.
+                            സ്റ്റേറ്റ്മെന്റ് വിവരങ്ങൾ സമർപ്പിച്ച ശേഷം ഓരോ വ്യക്തിയുടെയും ആകെ തുക വിവരങ്ങൾ ഇവിടെ പൂർണ്ണമായി ലഭ്യമാകും.
                           </p>
                           <Button
                             size="sm"
@@ -5320,7 +5320,7 @@ export default function App() {
                       </div>
                       <div className="min-w-0">
                         <h3 className="text-xs sm:text-sm font-black uppercase tracking-tight text-white flex items-center gap-1.5 sm:gap-2 truncate">
-                          <span className="truncate">{isSingle ? claimantName : 'കൺസൈൻമെന്റ് അഡ്വാൻസ് റീഫണ്ട് ഫോം'}</span>
+                          <span className="truncate">{isSingle ? claimantName : 'സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം'}</span>
                           <Badge className="bg-blue-600 text-white text-[9px] font-bold px-2 py-0.5 uppercase shrink-0">
                             {isSingle ? '1 പേജ് (Single A4)' : `${userSubmittedClaims.length} പേജുകൾ (Combo)`}
                           </Badge>
