@@ -4087,6 +4087,125 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
     }
   });
 
+  // HELP DESK – member records for one mobile, with a safe KEEP recommendation (main admin only).
+  // A record may be archived only if it has NO login account, NO receipts, NO payments, NO statement
+  // forms and NO other sub-collections. Archive = copy to archivedMembers + remove from users (restorable).
+  const helpdeskEvaluate = async (mobile: string) => {
+    const clean = (v: any) => String(v || '').replace(/\D/g, '').slice(-10);
+    const toIso = (v: any) => { try { const d = v?.toDate ? v.toDate() : v?.seconds ? new Date(v.seconds * 1000) : v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) ? d.toISOString() : ''; } catch { return ''; } };
+    const usersSnap = await dbAdmin!.collection('users').get();
+    const docs = usersSnap.docs.filter(d => { const x: any = d.data() || {}; return clean(x.mobile || x.phone || x.phoneNumber || x.mobileNumber) === mobile; });
+    const records: any[] = [];
+    for (const d of docs) {
+      const x: any = d.data() || {};
+      const membershipId = String(x.membershipId || x.memberId || '');
+      let hasLogin = false;
+      try { await admin.auth().getUser(d.id); hasLogin = true; } catch { hasLogin = false; }
+      const [receipts, subcols, payA, payB, claimsSnap] = await Promise.all([
+        d.ref.collection('receipts').get(),
+        d.ref.listCollections(),
+        dbAdmin!.collection('payments').where('memberId', '==', d.id).limit(50).get(),
+        membershipId ? dbAdmin!.collection('payments').where('membershipId', '==', membershipId).limit(50).get() : Promise.resolve(null as any),
+        dbAdmin!.collection('claims').where('uid', '==', d.id).limit(50).get()
+      ]);
+      const paymentIds = new Set<string>([...payA.docs.map((p: any) => p.id), ...(payB ? payB.docs.map((p: any) => p.id) : [])]);
+      const otherSubcols = subcols.map((c: any) => c.id).filter((id: string) => id !== 'receipts');
+      const status = String(x.status || '').toLowerCase();
+      const score = (hasLogin ? 1000 : 0) + receipts.size * 100 + paymentIds.size * 80 + claimsSnap.size * 50 + (status === 'active' ? 10 : 0) + (membershipId ? 1 : 0);
+      records.push({
+        uid: d.id, uidShort: d.id.slice(-6), name: x.name || x.fullName || '', membershipId, district: x.district || '', status,
+        registrationDate: toIso(x.registrationDate || x.createdAt), renewalDate: toIso(x.renewalDate || x.lastRenewalDate), expiryDate: toIso(x.expiryDate),
+        paymentId: x.paymentId || x.transactionId || '', hasLogin, receipts: receipts.size, payments: paymentIds.size, claims: claimsSnap.size,
+        otherSubcollections: otherSubcols, score
+      });
+    }
+    records.sort((a, b) => b.score - a.score || Date.parse(a.registrationDate || '9999-12-31') - Date.parse(b.registrationDate || '9999-12-31'));
+    const top = records[0], second = records[1];
+    const decisive = records.length > 1 && top.score > (second?.score || 0);
+    const keepUid = decisive ? top.uid : '';
+    records.forEach(r => {
+      r.keep = r.uid === keepUid;
+      r.canArchive = records.length > 1 && !!keepUid && !r.keep && !r.hasLogin && r.receipts === 0 && r.payments === 0 && r.claims === 0 && r.otherSubcollections.length === 0;
+      r.blockReason = r.keep || records.length < 2 ? '' : !keepUid ? 'manual' : r.hasLogin ? 'login' : (r.receipts || r.payments || r.claims || r.otherSubcollections.length) ? 'linked-data' : '';
+    });
+    const archivedSnap = await dbAdmin!.collection('archivedMembers').where('mobile', '==', mobile).limit(20).get();
+    const archived = archivedSnap.docs.filter(a => !(a.data() || {}).restoredAt).map(a => { const y: any = a.data() || {}; return { uid: a.id, name: y.data?.name || '', membershipId: y.data?.membershipId || '', archivedAt: toIso(y.archivedAt) }; });
+    return { records, keepUid, recommendation: records.length < 2 ? 'SINGLE' : keepUid ? 'KEEP' : 'MANUAL_REVIEW', archived };
+  };
+
+  app.get(["/api/admin/helpdesk-records", "/admin/helpdesk-records"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: "HCRS server database connection is unavailable." });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: "Main admin access is required" });
+      const mobile = String(req.query.mobile || '').replace(/\D/g, '').slice(-10);
+      if (!/^\d{10}$/.test(mobile)) return res.status(400).json({ error: "A valid 10-digit mobile number is required." });
+      return res.json({ success: true, readOnly: true, mobile, ...(await helpdeskEvaluate(mobile)) });
+    } catch (err: any) {
+      console.error("[Help Desk Records] Error:", err?.message || err);
+      return res.status(500).json({ error: "Help desk record lookup failed." });
+    }
+  });
+
+  app.post(["/api/admin/helpdesk-archive", "/admin/helpdesk-archive"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: "HCRS server database connection is unavailable." });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: "Main admin access is required" });
+      const mobile = String(req.body?.mobile || '').replace(/\D/g, '').slice(-10);
+      const archiveUid = String(req.body?.archiveUid || '').trim();
+      if (!/^\d{10}$/.test(mobile) || !archiveUid) return res.status(400).json({ error: "Mobile and record are required." });
+      // Re-check everything on the server at the moment of archiving.
+      const ev = await helpdeskEvaluate(mobile);
+      const rec = ev.records.find((r: any) => r.uid === archiveUid);
+      if (!rec) return res.status(404).json({ error: "Record not found for this mobile." });
+      if (!rec.canArchive) return res.status(409).json({ error: `This record cannot be archived safely (${rec.blockReason || 'not allowed'}).` });
+      const keepRef = dbAdmin.collection('users').doc(ev.keepUid);
+      const [keepSnap, srcSnap] = await Promise.all([keepRef.get(), dbAdmin.collection('users').doc(archiveUid).get()]);
+      if (!keepSnap.exists || !srcSnap.exists) return res.status(409).json({ error: "Records changed; search again." });
+      const batch = dbAdmin.batch();
+      batch.set(dbAdmin.collection('archivedMembers').doc(archiveUid), {
+        mobile, keepUid: ev.keepUid, data: srcSnap.data() || {}, reason: 'duplicate-same-mobile',
+        archivedAt: admin.firestore.FieldValue.serverTimestamp(), archivedBy: who.uid, archivedByEmail: who.email || ''
+      });
+      batch.set(dbAdmin.collection('claimAuditLog').doc(), {
+        action: 'member_archive_duplicate', mobile, archivedUid: archiveUid, keepUid: ev.keepUid,
+        adminUid: who.uid, adminEmail: who.email || '', at: admin.firestore.FieldValue.serverTimestamp()
+      });
+      batch.delete(srcSnap.ref);
+      await batch.commit();
+      return res.json({ success: true, archivedUid: archiveUid, keepUid: ev.keepUid });
+    } catch (err: any) {
+      console.error("[Help Desk Archive] Error:", err?.message || err);
+      return res.status(500).json({ error: "Archive failed; nothing was changed." });
+    }
+  });
+
+  app.post(["/api/admin/helpdesk-restore", "/admin/helpdesk-restore"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: "HCRS server database connection is unavailable." });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: "Main admin access is required" });
+      const uid = String(req.body?.uid || '').trim();
+      if (!uid) return res.status(400).json({ error: "Record is required." });
+      const arcRef = dbAdmin.collection('archivedMembers').doc(uid);
+      const [arc, live] = await Promise.all([arcRef.get(), dbAdmin.collection('users').doc(uid).get()]);
+      if (!arc.exists || (arc.data() || {}).restoredAt) return res.status(404).json({ error: "Archived record not found." });
+      if (live.exists) return res.status(409).json({ error: "A live record with this ID already exists." });
+      const batch = dbAdmin.batch();
+      batch.set(dbAdmin.collection('users').doc(uid), (arc.data() || {}).data || {});
+      batch.set(arcRef, { restoredAt: admin.firestore.FieldValue.serverTimestamp(), restoredBy: who.uid }, { merge: true });
+      batch.set(dbAdmin.collection('claimAuditLog').doc(), {
+        action: 'member_restore_archived', restoredUid: uid, adminUid: who.uid, adminEmail: who.email || '', at: admin.firestore.FieldValue.serverTimestamp()
+      });
+      await batch.commit();
+      return res.json({ success: true, restoredUid: uid });
+    } catch (err: any) {
+      console.error("[Help Desk Restore] Error:", err?.message || err);
+      return res.status(500).json({ error: "Restore failed; nothing was changed." });
+    }
+  });
+
   // READ-ONLY DAILY PAYMENT EXCEPTIONS: find every captured Razorpay payment whose
   // HCRS payment record/member activation is missing or inconsistent.
   app.get(["/api/admin/payment-exceptions", "/admin/payment-exceptions"], async (req, res) => {

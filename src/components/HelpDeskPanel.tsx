@@ -31,6 +31,11 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
   const [note, setNote] = useState<Record<string, string>>({});
+  const [server, setServer] = useState<any>(null);       // server view of records for this mobile
+  const [serverErr, setServerErr] = useState('');
+  const [payErr, setPayErr] = useState('');
+  const [recBusy, setRecBusy] = useState('');
+  const [recNote, setRecNote] = useState<Record<string, string>>({});
 
   const authedFetch = async (url: string, init?: RequestInit) => {
     const token = await auth.currentUser?.getIdToken();
@@ -43,7 +48,7 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
 
   // Walk back `days` more days from `startOffset`, 15 days per request.
   const loadPayments = async (num: string, startOffset: number, days: number) => {
-    setLoading(true); setError('');
+    setLoading(true); setPayErr('');
     try {
       const out: any[] = [];
       for (let off = startOffset; off < startOffset + days; off += 15) {
@@ -59,7 +64,7 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
       });
       setDaysDone(startOffset + days);
     } catch (e: any) {
-      setError(e?.message || 'Payment lookup failed');
+      setPayErr(e?.message || 'Payment lookup failed');
     } finally {
       setLoading(false);
     }
@@ -68,9 +73,46 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
   const search = async () => {
     const num = clean10(mobile);
     if (!/^\d{10}$/.test(num)) { setError('10 അക്ക മൊബൈൽ നമ്പർ നൽകുക (Enter a 10-digit mobile)'); return; }
-    setSearched(num); setPayRows([]); setNote({}); setDaysDone(0);
-    setFound(members.filter(m => clean10((m as any).mobile) === num || clean10((m as any).alternateMobile) === num));
+    setError(''); setSearched(num); setPayRows([]); setNote({}); setRecNote({}); setDaysDone(0); setServer(null); setServerErr('');
+    // Quick local view (deduplicated by record ID), then the server's authoritative view.
+    const local = members.filter(m => clean10((m as any).mobile) === num || clean10((m as any).alternateMobile) === num);
+    setFound(Array.from(new Map(local.map(m => [m.uid, m])).values()));
+    loadRecords(num);
     await loadPayments(num, 0, 60);
+  };
+
+  const loadRecords = async (num: string) => {
+    try { setServer(await authedFetch(`/api/admin/helpdesk-records?mobile=${num}`)); }
+    catch (e: any) { setServerErr(e?.message || 'Record check failed'); }
+  };
+
+  const archive = async (rec: any, keep: any) => {
+    const ok = window.confirm(
+      `ഈ അധിക രേഖ മാറ്റിവെക്കട്ടേ (Archive)?\n\nമാറ്റിവെക്കുന്നത്: ${rec.name} • ${rec.membershipId || '-'} • രേഖ …${rec.uidShort}\n` +
+      `നിലനിർത്തുന്നത്: ${keep?.name || '-'} • ${keep?.membershipId || '-'} • രേഖ …${keep?.uidShort || ''}\n\n` +
+      `ഇത് സ്ഥിരമായി മായ്ക്കില്ല; ആവശ്യമെങ്കിൽ തിരികെ കൊണ്ടുവരാം.`
+    );
+    if (!ok) return;
+    setRecBusy(rec.uid);
+    try {
+      await authedFetch('/api/admin/helpdesk-archive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobile: searched, archiveUid: rec.uid }) });
+      setRecNote(n => ({ ...n, [rec.uid]: '✓ മാറ്റിവെച്ചു (Archived). ലിസ്റ്റ് പുതുക്കാൻ Sync DB അമർത്തുക.' }));
+      await loadRecords(searched);
+    } catch (e: any) {
+      setRecNote(n => ({ ...n, [rec.uid]: `⚠ ${e?.message || 'Archive failed'}` }));
+    } finally { setRecBusy(''); }
+  };
+
+  const restore = async (uid: string) => {
+    if (!window.confirm('ഈ രേഖ തിരികെ കൊണ്ടുവരട്ടേ (Restore)?')) return;
+    setRecBusy(uid);
+    try {
+      await authedFetch('/api/admin/helpdesk-restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid }) });
+      setRecNote(n => ({ ...n, [uid]: '✓ തിരികെ കൊണ്ടുവന്നു (Restored). Sync DB അമർത്തുക.' }));
+      await loadRecords(searched);
+    } catch (e: any) {
+      setRecNote(n => ({ ...n, [uid]: `⚠ ${e?.message || 'Restore failed'}` }));
+    } finally { setRecBusy(''); }
   };
 
   const repair = async (row: any) => {
@@ -100,12 +142,6 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
     }
   };
 
-  // Statement forms of this household (every form carries the main member's mobile in userMobile).
-  const claimCount = (m: UserProfile) => {
-    const mob = clean10((m as any).mobile);
-    return claims.filter(c => c && c.recordType !== 'janamail_submission' && clean10(c.userMobile) === mob).length;
-  };
-
   return (
     <div className="w-full rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 p-3 sm:p-4 space-y-3">
       <div>
@@ -131,24 +167,74 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
         <div className="space-y-3">
           <div className="rounded-xl bg-white border border-slate-200 p-3">
             <p className="text-xs font-black text-slate-500 uppercase">1. സിസ്റ്റത്തിലുണ്ടോ? (Member)</p>
-            {found.length === 0 ? (
-              <p className="font-bold text-rose-700 mt-1">❌ ഈ നമ്പറിൽ അംഗമില്ല (No member with {searched})</p>
-            ) : (
-              <div className="space-y-2 mt-1">
-                {found.length > 1 && <p className="text-xs font-black text-amber-700">⚠ ഈ നമ്പറിൽ {found.length} രേഖകൾ ഉണ്ട് (duplicate records)</p>}
-                {found.map(m => {
-                  const st = getStatus(m);
-                  return (
-                    <div key={m.uid} className="rounded-lg border border-slate-200 p-2.5">
-                      <p className="font-black text-slate-900">{(m as any).name || '-'} <span className="text-purple-700">• {(m as any).membershipId || '-'}</span></p>
-                      <p className="text-xs font-bold text-slate-600">
-                        ജില്ല: {(m as any).district || '-'} • Status: <span className={st === 'active' ? 'text-emerald-700' : 'text-rose-700'}>{STATUS_ML[st] || st}</span>
-                        {(m as any).expiryDate ? ` • കാലാവധി: ${fmtDate((m as any).expiryDate)}` : ''} • സ്റ്റേറ്റ്മെന്റ് ഫോം: {claimCount(m)}
-                      </p>
-                      <button type="button" onClick={() => onViewCard(m)} className="mt-2 text-xs font-black bg-slate-900 text-white rounded-lg px-3 py-1.5">🪪 കാർഡ് കാണുക (View card)</button>
-                    </div>
-                  );
-                })}
+            {!server && !serverErr && <p className="text-sm font-bold text-slate-600 mt-1">ഡാറ്റാബേസ് പരിശോധിക്കുന്നു...</p>}
+            {serverErr && <p className="text-xs font-bold text-amber-700 mt-1">⚠ ഡാറ്റാബേസ് പരിശോധന നടന്നില്ല ({serverErr}) — താഴെയുള്ളത് ഫോണിലെ ലിസ്റ്റിൽ നിന്ന്.</p>}
+            {(() => {
+              const recs: any[] = server?.records || (serverErr ? found.map(m => ({ uid: m.uid, uidShort: String(m.uid).slice(-6), name: (m as any).name, membershipId: (m as any).membershipId, district: (m as any).district, status: getStatus(m), expiryDate: (m as any).expiryDate })) : []);
+              if (!server && !serverErr) return null;
+              if (recs.length === 0) return <p className="font-bold text-rose-700 mt-1">❌ ഈ നമ്പറിൽ അംഗമില്ല (No member with {searched})</p>;
+              const keep = recs.find(r => r.keep);
+              return (
+                <div className="space-y-2 mt-1">
+                  {recs.length > 1 && (
+                    <p className="text-xs font-black text-amber-700">
+                      ⚠ ഡാറ്റാബേസിൽ ഈ നമ്പറിൽ {recs.length} രേഖകൾ ഉണ്ട് (duplicate records).
+                      {server?.recommendation === 'MANUAL_REVIEW' ? ' ഏത് നിലനിർത്തണമെന്ന് സിസ്റ്റത്തിന് ഉറപ്പില്ല — കൈകൊണ്ട് പരിശോധിക്കുക.' : ''}
+                    </p>
+                  )}
+                  {recs.map(r => {
+                    const m = members.find(x => x.uid === r.uid);
+                    const st = m ? getStatus(m) : r.status;
+                    return (
+                      <div key={r.uid} className={`rounded-lg border p-2.5 ${r.keep ? 'border-emerald-400 bg-emerald-50' : recs.length > 1 ? 'border-amber-300 bg-amber-50/50' : 'border-slate-200'}`}>
+                        {recs.length > 1 && server && (
+                          <p className={`text-[11px] font-black ${r.keep ? 'text-emerald-700' : 'text-rose-700'}`}>{r.keep ? '✅ നിലനിർത്തുക (KEEP)' : '❌ അധിക രേഖ (Extra)'}</p>
+                        )}
+                        <p className="font-black text-slate-900">{r.name || '-'} <span className="text-purple-700">• {r.membershipId || '-'}</span></p>
+                        <p className="text-xs font-bold text-slate-600">
+                          ജില്ല: {r.district || '-'} • Status: <span className={st === 'active' ? 'text-emerald-700' : 'text-rose-700'}>{STATUS_ML[st] || st || '-'}</span>
+                          {r.expiryDate ? ` • കാലാവധി: ${fmtDate(r.expiryDate)}` : ''}
+                        </p>
+                        <p className="text-[11px] font-bold text-slate-500">
+                          രേഖ …{r.uidShort}{r.registrationDate ? ` • ചേർന്നത്: ${fmtDate(r.registrationDate)}` : ''}{r.renewalDate ? ` • Renewal: ${fmtDate(r.renewalDate)}` : ''}{r.paymentId ? ` • ${r.paymentId}` : ''}
+                        </p>
+                        {server && (
+                          <p className="text-[11px] font-bold text-slate-500">
+                            Login: {r.hasLogin ? 'ഉണ്ട്' : 'ഇല്ല'} • രസീത്: {r.receipts} • പേയ്മെന്റ്: {r.payments} • ഫോം: {r.claims}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap gap-2 mt-2">
+                          {m && <button type="button" onClick={() => onViewCard(m)} className="text-xs font-black bg-slate-900 text-white rounded-lg px-3 py-1.5">🪪 കാർഡ് കാണുക</button>}
+                          {r.canArchive && (
+                            <button type="button" disabled={recBusy === r.uid} onClick={() => archive(r, keep)} className="text-xs font-black bg-rose-600 text-white rounded-lg px-3 py-1.5 disabled:opacity-60">
+                              {recBusy === r.uid ? '...' : '🗂 അധിക രേഖ മാറ്റിവെക്കുക (Archive)'}
+                            </button>
+                          )}
+                        </div>
+                        {!r.keep && recs.length > 1 && server && !r.canArchive && (
+                          <p className="text-[11px] font-black text-amber-800 mt-1">
+                            {r.blockReason === 'login' ? '⚠ ഈ രേഖയ്ക്ക് login അക്കൗണ്ട് ഉണ്ട് — കൈകൊണ്ട് പരിശോധിക്കണം'
+                              : r.blockReason === 'linked-data' ? '⚠ ഇതിൽ രസീത്/പേയ്മെന്റ്/ഫോം ഉണ്ട് — കൈകൊണ്ട് പരിശോധിക്കണം'
+                              : '⚠ കൈകൊണ്ട് പരിശോധിക്കണം (manual review)'}
+                          </p>
+                        )}
+                        {recNote[r.uid] && <p className="text-xs font-bold mt-1 text-slate-800">{recNote[r.uid]}</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+            {server?.archived?.length > 0 && (
+              <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                <p className="text-[11px] font-black text-slate-600">🗂 മാറ്റിവെച്ച രേഖകൾ (Archived)</p>
+                {server.archived.map((a: any) => (
+                  <div key={a.uid} className="flex flex-wrap items-center justify-between gap-2 mt-1">
+                    <span className="text-xs font-bold text-slate-700">{a.name || '-'} • {a.membershipId || '-'} • …{String(a.uid).slice(-6)}{a.archivedAt ? ` • ${fmtDate(a.archivedAt)}` : ''}</span>
+                    <button type="button" disabled={recBusy === a.uid} onClick={() => restore(a.uid)} className="text-[11px] font-black bg-white border border-slate-300 rounded-lg px-2 py-1">↩ തിരികെ കൊണ്ടുവരിക</button>
+                    {recNote[a.uid] && <p className="w-full text-xs font-bold text-slate-800">{recNote[a.uid]}</p>}
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -156,7 +242,8 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
           <div className="rounded-xl bg-white border border-slate-200 p-3">
             <p className="text-xs font-black text-slate-500 uppercase">2. പേയ്മെന്റുകൾ (Payments) – കഴിഞ്ഞ {daysDone || 60} ദിവസം</p>
             {loading && <p className="text-sm font-bold text-slate-600 mt-1">Razorpay പരിശോധിക്കുന്നു...</p>}
-            {!loading && payRows.length === 0 && <p className="text-sm font-bold text-slate-600 mt-1">ഈ നമ്പറിൽ നിന്ന് പേയ്മെന്റ് കണ്ടെത്തിയില്ല.</p>}
+            {payErr && <p className="text-sm font-bold text-rose-700 mt-1">⚠ പേയ്മെന്റ് പരിശോധിക്കാൻ കഴിഞ്ഞില്ല ({payErr})</p>}
+            {!loading && !payErr && payRows.length === 0 && <p className="text-sm font-bold text-slate-600 mt-1">ഈ നമ്പറിൽ നിന്ന് പേയ്മെന്റ് കണ്ടെത്തിയില്ല.</p>}
             <div className="space-y-2 mt-1">
               {payRows.map(r => {
                 const captured = r.status === 'captured';
@@ -178,7 +265,7 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
                 );
               })}
             </div>
-            {!loading && daysDone > 0 && (
+            {!loading && !payErr && daysDone > 0 && (
               <button type="button" onClick={() => loadPayments(searched, daysDone, 60)} className="mt-2 text-xs font-black text-emerald-800 bg-emerald-100 border border-emerald-300 rounded-lg px-3 py-1.5">
                 ⏪ കൂടുതൽ പഴയത് (60 ദിവസം കൂടി)
               </button>
