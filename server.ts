@@ -4111,7 +4111,9 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
         membershipId ? dbAdmin!.collection('payments').where('membershipId', '==', membershipId).limit(50).get() : Promise.resolve(null as any),
         dbAdmin!.collection('claims').where('uid', '==', d.id).limit(50).get()
       ]);
-      const paymentIds = new Set<string>([...payA.docs.map((p: any) => p.id), ...(payB ? payB.docs.map((p: any) => p.id) : [])]);
+      // Only payments linked to THIS record count; membership-ID matches are shared by all copies.
+      const paymentIds = new Set<string>(payA.docs.map((p: any) => p.id));
+      const sharedPayments = payB ? payB.docs.filter((p: any) => !paymentIds.has(p.id)).length : 0;
       const otherSubcols = subcols.map((c: any) => c.id).filter((id: string) => id !== 'receipts');
       const status = String(x.status || '').toLowerCase();
       const mobileLogin = !!mobileLoginUid && d.id === mobileLoginUid;
@@ -4119,7 +4121,7 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
       records.push({
         uid: d.id, uidShort: d.id.slice(-6), name: x.name || x.fullName || '', membershipId, district: x.district || '', status,
         registrationDate: toIso(x.registrationDate || x.createdAt), renewalDate: toIso(x.renewalDate || x.lastRenewalDate), expiryDate: toIso(x.expiryDate),
-        paymentId: x.paymentId || x.transactionId || '', hasLogin, mobileLogin, receipts: receipts.size, payments: paymentIds.size, claims: claimsSnap.size,
+        paymentId: x.paymentId || x.transactionId || '', hasLogin, mobileLogin, receipts: receipts.size, payments: paymentIds.size, sharedPayments, claims: claimsSnap.size,
         otherSubcollections: otherSubcols, score
       });
     }
@@ -4189,6 +4191,40 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
     } catch (err: any) {
       console.error("[Help Desk Archive] Error:", err?.message || err);
       return res.status(500).json({ error: "Archive failed; nothing was changed." });
+    }
+  });
+
+  // Move statement forms from an extra record to the KEEP record (only the owner link `uid` changes).
+  app.post(["/api/admin/helpdesk-move-claims", "/admin/helpdesk-move-claims"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: "HCRS server database connection is unavailable." });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: "Main admin access is required" });
+      const mobile = String(req.body?.mobile || '').replace(/\D/g, '').slice(-10);
+      const fromUid = String(req.body?.fromUid || '').trim();
+      if (!/^\d{10}$/.test(mobile) || !fromUid) return res.status(400).json({ error: "Mobile and record are required." });
+      const ev = await helpdeskEvaluate(mobile);
+      const from = ev.records.find((r: any) => r.uid === fromUid);
+      if (!from) return res.status(404).json({ error: "Record not found for this mobile." });
+      if (!ev.keepUid || from.keep) return res.status(409).json({ error: "No clear KEEP record to move the forms to." });
+      const claimsSnap = await dbAdmin.collection('claims').where('uid', '==', fromUid).get();
+      if (claimsSnap.empty) return res.json({ success: true, moved: 0 });
+      const ids = claimsSnap.docs.map(d => d.id);
+      for (let i = 0; i < claimsSnap.docs.length; i += 400) {
+        const batch = dbAdmin.batch();
+        claimsSnap.docs.slice(i, i + 400).forEach(d => batch.update(d.ref, {
+          uid: ev.keepUid, movedFromUid: fromUid, ownerMovedAt: admin.firestore.FieldValue.serverTimestamp(), ownerMovedBy: who.uid
+        }));
+        if (i === 0) batch.set(dbAdmin.collection('claimAuditLog').doc(), {
+          action: 'claims_owner_moved', mobile, fromUid, toUid: ev.keepUid, claimIds: ids,
+          adminUid: who.uid, adminEmail: who.email || '', at: admin.firestore.FieldValue.serverTimestamp()
+        });
+        await batch.commit();
+      }
+      return res.json({ success: true, moved: ids.length, toUid: ev.keepUid });
+    } catch (err: any) {
+      console.error("[Help Desk Move Claims] Error:", err?.message || err);
+      return res.status(500).json({ error: "Moving forms failed." });
     }
   });
 

@@ -103,6 +103,22 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
     } finally { setRecBusy(''); }
   };
 
+  const moveClaims = async (rec: any, keep: any) => {
+    const ok = window.confirm(
+      `ഈ രേഖയിലെ ${rec.claims} സ്റ്റേറ്റ്മെന്റ് ഫോം(കൾ) KEEP രേഖയിലേക്ക് മാറ്റട്ടേ?\n\n` +
+      `നിന്ന്: രേഖ …${rec.uidShort}\nലേക്ക്: ${keep?.name || '-'} • രേഖ …${keep?.uidShort || ''}\n\nഫോമിലെ വിവരങ്ങൾ ഒന്നും മാറില്ല; ഏത് രേഖയുടേതാണ് എന്ന ബന്ധം മാത്രം മാറും.`
+    );
+    if (!ok) return;
+    setRecBusy(rec.uid);
+    try {
+      const r = await authedFetch('/api/admin/helpdesk-move-claims', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobile: searched, fromUid: rec.uid }) });
+      setRecNote(n => ({ ...n, [rec.uid]: `✓ ${r.moved} ഫോം KEEP രേഖയിലേക്ക് മാറ്റി.` }));
+      await loadRecords(searched);
+    } catch (e: any) {
+      setRecNote(n => ({ ...n, [rec.uid]: `⚠ ${e?.message || 'Move failed'}` }));
+    } finally { setRecBusy(''); }
+  };
+
   const restore = async (uid: string) => {
     if (!window.confirm('ഈ രേഖ തിരികെ കൊണ്ടുവരട്ടേ (Restore)?')) return;
     setRecBusy(uid);
@@ -206,6 +222,11 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
                         )}
                         <div className="flex flex-wrap gap-2 mt-2">
                           {m && <button type="button" onClick={() => onViewCard(m)} className="text-xs font-black bg-slate-900 text-white rounded-lg px-3 py-1.5">🪪 കാർഡ് കാണുക</button>}
+                          {server?.keepUid && !r.keep && r.claims > 0 && (
+                            <button type="button" disabled={recBusy === r.uid} onClick={() => moveClaims(r, keep)} className="text-xs font-black bg-blue-700 text-white rounded-lg px-3 py-1.5 disabled:opacity-60">
+                              {recBusy === r.uid ? '...' : `📄 ${r.claims} ഫോം KEEP രേഖയിലേക്ക് മാറ്റുക`}
+                            </button>
+                          )}
                           {r.canArchive && (
                             <button type="button" disabled={recBusy === r.uid} onClick={() => archive(r, keep)} className="text-xs font-black bg-rose-600 text-white rounded-lg px-3 py-1.5 disabled:opacity-60">
                               {recBusy === r.uid ? '...' : '🗂 അധിക രേഖ മാറ്റിവെക്കുക (Archive)'}
