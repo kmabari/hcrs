@@ -15,13 +15,14 @@ type Props = {
   claims: any[];
   getStatus: (m: UserProfile) => string;
   onViewCard: (m: UserProfile) => void;
+  onEditMember: (m: UserProfile) => void;
 };
 
 const clean10 = (v: any) => String(v ?? '').replace(/\D/g, '').slice(-10);
 const ymd = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 const STATUS_ML: Record<string, string> = { active: 'Active', pending: 'Pending', expired: 'Expired', rejected: 'Rejected', offline: 'Offline' };
 
-export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }: Props) {
+export default function HelpDeskPanel({ members, claims, getStatus, onViewCard, onEditMember }: Props) {
   const [mobile, setMobile] = useState('');
   const [searched, setSearched] = useState('');
   const [found, setFound] = useState<UserProfile[]>([]);
@@ -36,6 +37,12 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
   const [payErr, setPayErr] = useState('');
   const [recBusy, setRecBusy] = useState('');
   const [recNote, setRecNote] = useState<Record<string, string>>({});
+  const [openForm, setOpenForm] = useState<{ uid: string; kind: 'renew' | 'password' } | null>(null);
+  const [renewMode, setRenewMode] = useState<'cash' | 'transaction' | 'online'>('cash');
+  const [renewTxn, setRenewTxn] = useState('');
+  const [renewDate, setRenewDate] = useState(() => ymd(new Date()));
+  const [renewNote, setRenewNote] = useState('');
+  const [newPw, setNewPw] = useState('');
 
   const authedFetch = async (url: string, init?: RequestInit) => {
     const token = await auth.currentUser?.getIdToken();
@@ -116,6 +123,44 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
       await loadRecords(searched);
     } catch (e: any) {
       setRecNote(n => ({ ...n, [rec.uid]: `⚠ ${e?.message || 'Move failed'}` }));
+    } finally { setRecBusy(''); }
+  };
+
+  const doRenew = async (rec: any) => {
+    if (renewMode === 'transaction' && !renewTxn.trim()) { setRecNote(n => ({ ...n, [rec.uid]: '⚠ Transaction ID നൽകുക' })); return; }
+    const modeLabel = renewMode === 'cash' ? 'Cash' : renewMode === 'online' ? 'Online payment' : `Transaction ID: ${renewTxn.trim()}`;
+    if (!window.confirm(`${rec.name} (${rec.membershipId || '-'})\n₹100 renewal • ${modeLabel}\nപണം കിട്ടിയ തീയതി: ${renewDate}\n\nRenew ചെയ്ത് രസീത് ഉണ്ടാക്കട്ടേ?`)) return;
+    setRecBusy(rec.uid);
+    const send = async (force: boolean) => authedFetch('/api/admin/helpdesk-renew', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid: rec.uid, mode: renewMode, txnId: renewTxn.trim(), receivedDate: renewDate, note: renewNote.trim(), force })
+    });
+    try {
+      let r: any;
+      try { r = await send(false); }
+      catch (e: any) {
+        if (!String(e?.message || '').includes('RECENT_RENEWAL')) throw e;
+        if (!window.confirm('ഈ അംഗത്തെ കഴിഞ്ഞ 2 ദിവസത്തിനുള്ളിൽ renew ചെയ്തിട്ടുണ്ട്. എന്നിട്ടും വീണ്ടും renew ചെയ്യണോ?')) return;
+        r = await send(true);
+      }
+      setRecNote(n => ({ ...n, [rec.uid]: `✓ Renew ചെയ്തു • രസീത് ${r.receiptNo} • പുതിയ കാലാവധി ${fmtDate(r.newExpiry)}. Sync DB അമർത്തുക.` }));
+      setOpenForm(null); setRenewTxn(''); setRenewNote('');
+      await loadRecords(searched);
+    } catch (e: any) {
+      setRecNote(n => ({ ...n, [rec.uid]: `⚠ ${e?.message || 'Renewal failed'}` }));
+    } finally { setRecBusy(''); }
+  };
+
+  const doPassword = async (rec: any) => {
+    if (!/^\d{6}$/.test(newPw)) { setRecNote(n => ({ ...n, [rec.uid]: '⚠ 6 അക്ക പാസ്‌വേഡ് നൽകുക' })); return; }
+    if (!window.confirm(`${searched} എന്ന നമ്പറിന്റെ login പാസ്‌വേഡ് മാറ്റട്ടേ?`)) return;
+    setRecBusy(rec.uid);
+    try {
+      await authedFetch('/api/admin/helpdesk-set-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mobile: searched, newPassword: newPw }) });
+      setRecNote(n => ({ ...n, [rec.uid]: '✓ പാസ്‌വേഡ് മാറ്റി. പുതിയ പാസ്‌വേഡ് അംഗത്തെ നേരിട്ട് അറിയിക്കുക.' }));
+      setOpenForm(null); setNewPw('');
+    } catch (e: any) {
+      setRecNote(n => ({ ...n, [rec.uid]: `⚠ ${e?.message || 'Password change failed'}` }));
     } finally { setRecBusy(''); }
   };
 
@@ -222,6 +267,15 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
                         )}
                         <div className="flex flex-wrap gap-2 mt-2">
                           {m && <button type="button" onClick={() => onViewCard(m)} className="text-xs font-black bg-slate-900 text-white rounded-lg px-3 py-1.5">🪪 കാർഡ് കാണുക</button>}
+                          {(r.keep || recs.length === 1) && m && (
+                            <button type="button" onClick={() => onEditMember(m)} className="text-xs font-black bg-white border border-slate-300 text-slate-800 rounded-lg px-3 py-1.5">✏️ വിവരങ്ങൾ തിരുത്തുക</button>
+                          )}
+                          {(r.keep || recs.length === 1) && server && (
+                            <button type="button" onClick={() => setOpenForm(f => f?.uid === r.uid && f.kind === 'renew' ? null : { uid: r.uid, kind: 'renew' })} className="text-xs font-black bg-emerald-700 text-white rounded-lg px-3 py-1.5">💵 Renewal (₹100)</button>
+                          )}
+                          {(r.keep || recs.length === 1) && r.mobileLogin && (
+                            <button type="button" onClick={() => setOpenForm(f => f?.uid === r.uid && f.kind === 'password' ? null : { uid: r.uid, kind: 'password' })} className="text-xs font-black bg-amber-600 text-white rounded-lg px-3 py-1.5">🔑 പാസ്‌വേഡ് മാറ്റുക</button>
+                          )}
                           {server?.keepUid && !r.keep && r.claims > 0 && (
                             <button type="button" disabled={recBusy === r.uid} onClick={() => moveClaims(r, keep)} className="text-xs font-black bg-blue-700 text-white rounded-lg px-3 py-1.5 disabled:opacity-60">
                               {recBusy === r.uid ? '...' : `📄 ${r.claims} ഫോം KEEP രേഖയിലേക്ക് മാറ്റുക`}
@@ -240,6 +294,35 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
                               : r.blockReason === 'linked-data' ? '⚠ ഇതിൽ രസീത്/പേയ്മെന്റ്/ഫോം ഉണ്ട് — കൈകൊണ്ട് പരിശോധിക്കണം'
                               : '⚠ കൈകൊണ്ട് പരിശോധിക്കണം (manual review)'}
                           </p>
+                        )}
+                        {openForm?.uid === r.uid && openForm.kind === 'renew' && (
+                          <div className="mt-2 rounded-lg border border-emerald-300 bg-white p-2.5 space-y-2">
+                            <p className="text-xs font-black text-emerald-800">💵 Renewal – ₹100</p>
+                            <div className="flex flex-wrap gap-3 text-xs font-bold text-slate-700">
+                              {(['cash', 'transaction', 'online'] as const).map(mo => (
+                                <label key={mo} className="flex items-center gap-1">
+                                  <input type="radio" checked={renewMode === mo} onChange={() => setRenewMode(mo)} />
+                                  {mo === 'cash' ? 'Cash' : mo === 'transaction' ? 'Transaction ID' : 'Online payment'}
+                                </label>
+                              ))}
+                            </div>
+                            {renewMode === 'transaction' && (
+                              <input value={renewTxn} onChange={e => setRenewTxn(e.target.value)} placeholder="Transaction ID / UTR" className="w-full h-9 rounded-lg border border-slate-300 px-2 text-sm font-bold" />
+                            )}
+                            <label className="block text-xs font-bold text-slate-600">പണം കിട്ടിയ തീയതി
+                              <input type="date" value={renewDate} max={ymd(new Date())} onChange={e => setRenewDate(e.target.value)} className="block w-full h-9 rounded-lg border border-slate-300 px-2 text-sm font-bold mt-0.5" />
+                            </label>
+                            <input value={renewNote} onChange={e => setRenewNote(e.target.value)} placeholder="കുറിപ്പ് (optional)" className="w-full h-9 rounded-lg border border-slate-300 px-2 text-sm font-bold" />
+                            <p className="text-[11px] font-bold text-slate-500">കാലാവധി കഴിഞ്ഞെങ്കിൽ പണം കിട്ടിയ തീയതി മുതൽ, ഇല്ലെങ്കിൽ ഇപ്പോഴത്തെ കാലാവധി തീരുന്ന തീയതി മുതൽ 1 വർഷം.</p>
+                            <button type="button" disabled={recBusy === r.uid} onClick={() => doRenew(r)} className="text-xs font-black bg-emerald-700 text-white rounded-lg px-3 py-1.5 disabled:opacity-60">{recBusy === r.uid ? '...' : 'Renew ചെയ്ത് രസീത് ഉണ്ടാക്കുക'}</button>
+                          </div>
+                        )}
+                        {openForm?.uid === r.uid && openForm.kind === 'password' && (
+                          <div className="mt-2 rounded-lg border border-amber-300 bg-white p-2.5 space-y-2">
+                            <p className="text-xs font-black text-amber-800">🔑 പുതിയ 6 അക്ക പാസ്‌വേഡ്</p>
+                            <input value={newPw} onChange={e => setNewPw(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="off" placeholder="6 അക്കം" className="w-full h-9 rounded-lg border border-slate-300 px-2 text-sm font-bold tracking-widest" />
+                            <button type="button" disabled={recBusy === r.uid} onClick={() => doPassword(r)} className="text-xs font-black bg-amber-600 text-white rounded-lg px-3 py-1.5 disabled:opacity-60">{recBusy === r.uid ? '...' : 'പാസ്‌വേഡ് മാറ്റുക'}</button>
+                          </div>
                         )}
                         {recNote[r.uid] && <p className="text-xs font-bold mt-1 text-slate-800">{recNote[r.uid]}</p>}
                       </div>

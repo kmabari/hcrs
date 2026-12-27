@@ -1836,8 +1836,22 @@ export default function AdminDashboard({
       toast.error('ശരിയായ ജോയിനിങ് തീയതി നൽകുക. (Please enter a valid joining date.)');
       return;
     }
-    const expiryDate = new Date(joiningDate);
-    expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+    // Expiry: recompute only when the joining or renewal date was changed in this dialog;
+    // otherwise keep the stored expiry (so editing a name never undoes a renewal).
+    const toJsDate = (raw: any) => { const d = raw?.toDate ? raw.toDate() : raw?.seconds ? new Date(raw.seconds * 1000) : raw ? new Date(raw) : null; return d && !isNaN(d.getTime()) ? d : null; };
+    const original = members.find(x => x.uid === editingMember.uid) as any;
+    const renewalDateVal = toJsDate((editingMember as any).renewalDate);
+    const sameDay = (a: Date | null, b: Date | null) => (!a && !b) || (!!a && !!b && a.toDateString() === b.toDateString());
+    const datesChanged = !original || !sameDay(toJsDate(original.registrationDate), joiningDate) || !sameDay(toJsDate(original.renewalDate), renewalDateVal);
+    const storedExpiry = toJsDate(editingMember.expiryDate);
+    let expiryDate: Date;
+    if (!datesChanged && storedExpiry) {
+      expiryDate = storedExpiry;
+    } else {
+      const base = renewalDateVal && renewalDateVal > joiningDate ? renewalDateVal : joiningDate;
+      expiryDate = new Date(base);
+      expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+    }
     const hasRealRenewalRequest = Boolean(
       (editingMember as any).renewalTransactionId ||
       (editingMember as any).renewalPaymentDate ||
@@ -1862,6 +1876,7 @@ export default function AdminDashboard({
       highrichId: (editingMember.highrichId || '').trim(),
       membershipId: (editingMember.membershipId || '').trim(),
       registrationDate: joiningDate,
+      ...(renewalDateVal ? { renewalDate: renewalDateVal } : {}),
       expiryDate,
       ...(mayReactivateFromDateCorrection ? {
         status: 'active' as const,
@@ -3510,7 +3525,7 @@ export default function AdminDashboard({
 
         {/* MAIN ADMIN HELP DESK: mobile search → member + card + payment check/repair */}
         {isSuperAdmin && (
-          <HelpDeskPanel members={members} claims={claims} getStatus={getEffectiveMemberStatus} onViewCard={(m) => setViewingMember(m)} />
+          <HelpDeskPanel members={members} claims={claims} getStatus={getEffectiveMemberStatus} onViewCard={(m) => setViewingMember(m)} onEditMember={(m) => { originalEditingMobileRef.current = (m.mobile || '').replace(/\D/g, ''); setEditingMember(m); }} />
         )}
 
         {/* TOP QUICK NAVIGATION TABS BAR - Always accessible on all screen sizes */}
@@ -5474,14 +5489,17 @@ export default function AdminDashboard({
                       onChange={e => {
                         const joining = new Date(`${e.target.value}T00:00:00`);
                         if (isNaN(joining.getTime())) return;
-                        const expiry = new Date(joining);
+                        const rRaw: any = (editingMember as any).renewalDate;
+                        const renewal = rRaw?.toDate ? rRaw.toDate() : rRaw?.seconds ? new Date(rRaw.seconds * 1000) : rRaw ? new Date(rRaw) : null;
+                        const base = renewal && !isNaN(renewal.getTime()) && renewal > joining ? renewal : joining;
+                        const expiry = new Date(base);
                         expiry.setFullYear(expiry.getFullYear() + 1);
                         setEditingMember({ ...editingMember, registrationDate: joining, expiryDate: expiry });
                       }}
                       className="h-10 rounded-xl text-xs font-bold"
                       required
                     />
-                    <p className="text-[10px] font-semibold text-slate-400">Admin only — expiry date automatically becomes one year from joining.</p>
+                    <p className="text-[10px] font-semibold text-slate-400">Admin only — expiry = one year from the later of joining / renewal date.</p>
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs font-bold text-slate-700">Expiry Date (കാലാവധി)</Label>
@@ -5501,6 +5519,32 @@ export default function AdminDashboard({
                       aria-readonly="true"
                     />
                   </div>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-bold text-slate-700">Renewal Date (അവസാനം പുതുക്കിയ തീയതി)</Label>
+                  <Input
+                    type="date"
+                    value={(() => {
+                      const raw: any = (editingMember as any).renewalDate;
+                      const date = raw?.toDate ? raw.toDate() : raw?.seconds ? new Date(raw.seconds * 1000) : raw ? new Date(raw) : null;
+                      if (!date || isNaN(date.getTime())) return '';
+                      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+                    })()}
+                    onChange={e => {
+                      if (!e.target.value) { setEditingMember({ ...editingMember, renewalDate: null } as any); return; }
+                      const renewal = new Date(`${e.target.value}T00:00:00`);
+                      if (isNaN(renewal.getTime())) return;
+                      const jRaw: any = editingMember.registrationDate;
+                      const joining = jRaw?.toDate ? jRaw.toDate() : jRaw?.seconds ? new Date(jRaw.seconds * 1000) : new Date(jRaw);
+                      const base = !isNaN(joining.getTime()) && joining > renewal ? joining : renewal;
+                      const expiry = new Date(base);
+                      expiry.setFullYear(expiry.getFullYear() + 1);
+                      setEditingMember({ ...editingMember, renewalDate: renewal, expiryDate: expiry } as any);
+                    }}
+                    className="h-10 rounded-xl text-xs font-bold"
+                  />
+                  <p className="text-[10px] font-semibold text-slate-400">പണം വാങ്ങി renew ചെയ്യാൻ Help Desk-ലെ "Renewal" ഉപയോഗിക്കുക (രസീത് ഉണ്ടാകും). ഇവിടെ തീയതി മാത്രം തിരുത്തും.</p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -4228,6 +4228,109 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
     }
   });
 
+  // Manual renewal by the main admin (cash / transaction ID / online), with receipt + payment record.
+  // New expiry: +1 year from the current expiry if still valid on the received date, else from the received date.
+  app.post(["/api/admin/helpdesk-renew", "/admin/helpdesk-renew"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: "HCRS server database connection is unavailable." });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: "Main admin access is required" });
+      const uid = String(req.body?.uid || '').trim();
+      const mode = String(req.body?.mode || '').trim();
+      const txnId = String(req.body?.txnId || '').trim().slice(0, 80);
+      const receivedStr = String(req.body?.receivedDate || '').trim();
+      const note = String(req.body?.note || '').trim().slice(0, 200);
+      if (!uid) return res.status(400).json({ error: "Member is required." });
+      if (!['cash', 'transaction', 'online'].includes(mode)) return res.status(400).json({ error: "Payment mode is required." });
+      if (mode === 'transaction' && !txnId) return res.status(400).json({ error: "Transaction ID is required." });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedStr)) return res.status(400).json({ error: "Received date is required." });
+      const [y, m, d] = receivedStr.split('-').map(Number);
+      const received = new Date(Date.UTC(y, m - 1, d, 6, 30, 0)); // 12:00 IST
+      if (received.getTime() > Date.now() + 86400000) return res.status(400).json({ error: "Received date cannot be in the future." });
+      const userRef = dbAdmin.collection('users').doc(uid);
+      const snap = await userRef.get();
+      if (!snap.exists) return res.status(404).json({ error: "Member not found." });
+      const u: any = snap.data() || {};
+      const membershipId = String(u.membershipId || u.memberId || '').trim();
+      if (!membershipId) return res.status(409).json({ error: "Member has no membership ID." });
+      const toDate = (v: any) => { try { const x = v?.toDate ? v.toDate() : v?.seconds ? new Date(v.seconds * 1000) : v ? new Date(v) : null; return x && !Number.isNaN(x.getTime()) ? x : null; } catch { return null; } };
+      const lastRenewal = toDate(u.renewalDate);
+      if (lastRenewal && Math.abs(Date.now() - lastRenewal.getTime()) < 2 * 86400000 && req.body?.force !== true) {
+        return res.status(409).json({ error: "RECENT_RENEWAL", message: "This member was renewed in the last 2 days." });
+      }
+      const curExpiry = toDate(u.expiryDate);
+      const base = curExpiry && curExpiry.getTime() > received.getTime() ? curExpiry : received;
+      const newExpiry = new Date(base); newExpiry.setFullYear(newExpiry.getFullYear() + 1);
+      const refId = `MANUAL-${uid.slice(-6)}-${Date.now().toString(36).toUpperCase()}`;
+      const receiptNo = `RCP-REN-M${Date.now().toString().slice(-7)}`;
+      const methodLabel = mode === 'cash' ? 'Cash' : mode === 'online' ? 'Online payment' : 'Transaction';
+      const transactionId = mode === 'transaction' ? txnId : (txnId || refId);
+      const receivedIso = received.toISOString();
+      const batch = dbAdmin.batch();
+      batch.set(dbAdmin.collection('payments').doc(refId), {
+        paymentId: refId, amount: 100, currency: 'INR', paymentType: 'renewal', memberId: uid, membershipId,
+        mobile: String(u.mobile || '').replace(/\D/g, '').slice(-10), status: 'SUCCESS', paymentStatus: 'MANUAL_RENEWAL',
+        paymentDate: receivedStr, paymentTime: receivedIso, method: methodLabel, transactionId, note,
+        verifiedAt: admin.firestore.FieldValue.serverTimestamp(), source: 'main-admin-help-desk', recordedBy: who.uid, recordedByEmail: who.email || ''
+      });
+      batch.update(userRef, {
+        status: 'active', isApproved: true, isPaid: true, renewalPending: false,
+        renewalDate: admin.firestore.Timestamp.fromDate(received), renewalPaymentDate: receivedStr,
+        renewalApprovedAt: admin.firestore.FieldValue.serverTimestamp(), renewalTransactionId: transactionId,
+        expiryDate: admin.firestore.Timestamp.fromDate(newExpiry), issueDate: admin.firestore.FieldValue.serverTimestamp(),
+        paymentAmount: 100, paymentMethod: methodLabel, paymentStatus: 'MANUAL_RENEWAL', receiptNumber: receiptNo
+      });
+      batch.set(userRef.collection('receipts').doc(refId), {
+        receiptNo, receiptType: 'Membership Renewal', receiptLabel: 'Membership Renewal Receipt', amount: 100,
+        paymentId: refId, transactionId, paymentTime: receivedIso, paymentMethod: methodLabel, paymentStatus: 'MANUAL_RENEWAL',
+        status: 'Paid', paymentDate: receivedStr, createdAt: admin.firestore.FieldValue.serverTimestamp(), memberId: membershipId,
+        source: 'main-admin-help-desk', note
+      });
+      batch.set(dbAdmin.collection('claimAuditLog').doc(), {
+        action: 'manual_renewal', memberUid: uid, membershipId, mode, transactionId, receivedDate: receivedStr,
+        oldExpiry: curExpiry ? curExpiry.toISOString() : '', newExpiry: newExpiry.toISOString(), receiptNo,
+        adminUid: who.uid, adminEmail: who.email || '', at: admin.firestore.FieldValue.serverTimestamp()
+      });
+      await batch.commit();
+      membersMemoryCache = null;
+      return res.json({ success: true, receiptNo, newExpiry: newExpiry.toISOString() });
+    } catch (err: any) {
+      console.error("[Help Desk Renew] Error:", err?.message || err);
+      return res.status(500).json({ error: "Renewal failed; nothing was changed." });
+    }
+  });
+
+  // Set a new 6-digit password on the account the member reaches with their mobile number.
+  app.post(["/api/admin/helpdesk-set-password", "/admin/helpdesk-set-password"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: "HCRS server database connection is unavailable." });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: "Main admin access is required" });
+      const mobile = String(req.body?.mobile || '').replace(/\D/g, '').slice(-10);
+      const newPassword = String(req.body?.newPassword || '');
+      if (!/^\d{10}$/.test(mobile)) return res.status(400).json({ error: "Valid mobile is required." });
+      if (!/^\d{6}$/.test(newPassword)) return res.status(400).json({ error: "Password must be exactly 6 digits." });
+      let authUid = '';
+      try { authUid = (await admin.auth().getUserByEmail(`${mobile}@hcrs.society`)).uid; } catch { authUid = ''; }
+      if (!authUid) return res.status(404).json({ error: "No mobile login account exists for this number." });
+      await admin.auth().updateUser(authUid, { password: newPassword });
+      // Keep the member record in step, the same way the existing "Forgot password" reset does.
+      const memberRef = dbAdmin.collection('users').doc(authUid);
+      if ((await memberRef.get()).exists) {
+        await memberRef.set({ pin: newPassword, mustChangePassword: false, pinResetRequested: false, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      }
+      membersMemoryCache = null;
+      await dbAdmin.collection('claimAuditLog').add({
+        action: 'member_password_set_by_admin', mobile, authUid, adminUid: who.uid, adminEmail: who.email || '',
+        at: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return res.json({ success: true });
+    } catch (err: any) {
+      console.error("[Help Desk Set Password] Error:", err?.message || err);
+      return res.status(500).json({ error: "Password change failed." });
+    }
+  });
+
   app.post(["/api/admin/helpdesk-restore", "/admin/helpdesk-restore"], async (req, res) => {
     try {
       if (!dbAdmin) return res.status(503).json({ error: "HCRS server database connection is unavailable." });
