@@ -4573,44 +4573,29 @@ export default function App() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowAccountMenu(!showAccountMenu)}
-                      className={`rounded-2xl p-4 border shadow-sm flex flex-col items-start gap-1.5 active:scale-[0.99] transition-all cursor-pointer text-left ${showAccountMenu ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-900 border-slate-200 hover:bg-slate-50'}`}
+                      onClick={() => setIsEditingProfile(true)}
+                      className="rounded-2xl p-4 bg-white text-slate-900 border border-slate-200 shadow-sm flex flex-col items-start gap-1.5 hover:bg-slate-50 active:scale-[0.99] transition-all cursor-pointer text-left"
                     >
-                      <LogOut className={`w-6 h-6 ${showAccountMenu ? 'text-amber-300' : 'text-rose-600'}`} />
-                      <span className="text-sm font-black leading-snug">പാസ്‌വേഡ് / Logout</span>
-                      <span className={`text-xs font-bold ${showAccountMenu ? 'text-slate-300' : 'text-slate-500'}`}>പ്രൊഫൈൽ, അക്കൗണ്ട്</span>
+                      <Pencil className="w-6 h-6 text-[#142039]" />
+                      <span className="text-sm font-black leading-snug">പ്രൊഫൈൽ എഡിറ്റ് ചെയ്യുക</span>
+                      <span className="text-xs font-bold text-slate-500">പാസ്‌വേഡ് മാറ്റാനും</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="col-span-2 rounded-2xl p-4 bg-rose-600 text-white border border-rose-600 shadow-sm flex items-center justify-center gap-2 hover:bg-rose-700 active:scale-[0.99] transition-all cursor-pointer"
+                    >
+                      <LogOut className="w-5 h-5" />
+                      <span className="text-sm font-black">Logout</span>
                     </button>
                   </div>
-                  {showAccountMenu && (
-                    <div className="rounded-2xl p-3 bg-white border border-slate-200 shadow-sm grid grid-cols-1 gap-2">
-                      <Button
-                        onClick={() => setIsEditingProfile(true)}
-                        className="w-full h-12 rounded-xl font-black bg-[#142039] hover:bg-[#1f3055] text-white text-sm flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Pencil className="w-4 h-4 text-amber-300" /> പ്രൊഫൈൽ / പാസ്‌വേഡ് മാറ്റുക
-                      </Button>
-                      {isStaffUser && (
-                        <Button
-                          onClick={() => setView(user.role === 'operator' ? 'operator' : 'admin')}
-                          className="w-full h-12 rounded-xl font-black bg-[#0054A6] hover:bg-[#004ca0] text-white text-sm cursor-pointer"
-                        >
-                          Open Dashboard
-                        </Button>
-                      )}
-                      <Button
-                        variant="outline"
-                        onClick={() => setView('login')}
-                        className="bg-white hover:bg-slate-100 w-full h-12 rounded-xl font-black border-2 border-slate-300 text-slate-900 text-sm cursor-pointer"
-                      >
-                        Change Account
-                      </Button>
-                      <Button
-                        onClick={handleLogout}
-                        className="w-full h-12 rounded-xl font-black bg-rose-600 hover:bg-rose-700 text-white text-sm flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <LogOut className="w-4 h-4" /> Sign Out
-                      </Button>
-                    </div>
+                  {isStaffUser && (
+                    <Button
+                      onClick={() => setView(user.role === 'operator' ? 'operator' : 'admin')}
+                      className="w-full h-12 rounded-xl font-black bg-[#0054A6] hover:bg-[#004ca0] text-white text-sm cursor-pointer"
+                    >
+                      Open Dashboard
+                    </Button>
                   )}
                 </div>
               );
