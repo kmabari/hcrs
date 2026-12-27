@@ -180,6 +180,7 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
                     <p className="text-xs font-black text-amber-700">
                       ⚠ ഡാറ്റാബേസിൽ ഈ നമ്പറിൽ {recs.length} രേഖകൾ ഉണ്ട് (duplicate records).
                       {server?.recommendation === 'MANUAL_REVIEW' ? ' ഏത് നിലനിർത്തണമെന്ന് സിസ്റ്റത്തിന് ഉറപ്പില്ല — കൈകൊണ്ട് പരിശോധിക്കുക.' : ''}
+                      {server?.recommendation === 'MERGE_NEEDED' ? ' വിവരങ്ങൾ ഒരുമിപ്പിക്കേണ്ടതുണ്ട് (merge) — ഇപ്പോൾ ഒന്നും മാറ്റിവെക്കരുത്.' : ''}
                     </p>
                   )}
                   {recs.map(r => {
@@ -200,7 +201,7 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
                         </p>
                         {server && (
                           <p className="text-[11px] font-bold text-slate-500">
-                            Login: {r.hasLogin ? 'ഉണ്ട്' : 'ഇല്ല'} • രസീത്: {r.receipts} • പേയ്മെന്റ്: {r.payments} • ഫോം: {r.claims}
+                            {r.mobileLogin ? '📱 മൊബൈൽ നമ്പർ കൊണ്ട് കയറുമ്പോൾ ഈ രേഖ തുറക്കും • ' : r.hasLogin ? 'Login: മറ്റൊരു അക്കൗണ്ട് • ' : 'Login: ഇല്ല • '}രസീത്: {r.receipts} • പേയ്മെന്റ്: {r.payments} • ഫോം: {r.claims}
                           </p>
                         )}
                         <div className="flex flex-wrap gap-2 mt-2">
@@ -213,7 +214,8 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard }
                         </div>
                         {!r.keep && recs.length > 1 && server && !r.canArchive && (
                           <p className="text-[11px] font-black text-amber-800 mt-1">
-                            {r.blockReason === 'login' ? '⚠ ഈ രേഖയ്ക്ക് login അക്കൗണ്ട് ഉണ്ട് — കൈകൊണ്ട് പരിശോധിക്കണം'
+                            {r.blockReason === 'merge' ? '⚠ വിവരങ്ങൾ ഒരു രേഖയിലും മൊബൈൽ login മറ്റേതിലുമാണ് — ഒരുമിപ്പിക്കേണ്ടതുണ്ട് (merge)'
+                              : r.blockReason === 'login' ? '⚠ ഈ രേഖയ്ക്ക് login അക്കൗണ്ട് ഉണ്ട് — കൈകൊണ്ട് പരിശോധിക്കണം'
                               : r.blockReason === 'linked-data' ? '⚠ ഇതിൽ രസീത്/പേയ്മെന്റ്/ഫോം ഉണ്ട് — കൈകൊണ്ട് പരിശോധിക്കണം'
                               : '⚠ കൈകൊണ്ട് പരിശോധിക്കണം (manual review)'}
                           </p>

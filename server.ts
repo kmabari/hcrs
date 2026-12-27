@@ -4095,6 +4095,9 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
     const toIso = (v: any) => { try { const d = v?.toDate ? v.toDate() : v?.seconds ? new Date(v.seconds * 1000) : v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) ? d.toISOString() : ''; } catch { return ''; } };
     const usersSnap = await dbAdmin!.collection('users').get();
     const docs = usersSnap.docs.filter(d => { const x: any = d.data() || {}; return clean(x.mobile || x.phone || x.phoneNumber || x.mobileNumber) === mobile; });
+    // The account a member reaches by typing their mobile number is <mobile>@hcrs.society.
+    let mobileLoginUid = '';
+    try { mobileLoginUid = (await admin.auth().getUserByEmail(`${mobile}@hcrs.society`)).uid; } catch { mobileLoginUid = ''; }
     const records: any[] = [];
     for (const d of docs) {
       const x: any = d.data() || {};
@@ -4111,26 +4114,34 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
       const paymentIds = new Set<string>([...payA.docs.map((p: any) => p.id), ...(payB ? payB.docs.map((p: any) => p.id) : [])]);
       const otherSubcols = subcols.map((c: any) => c.id).filter((id: string) => id !== 'receipts');
       const status = String(x.status || '').toLowerCase();
-      const score = (hasLogin ? 1000 : 0) + receipts.size * 100 + paymentIds.size * 80 + claimsSnap.size * 50 + (status === 'active' ? 10 : 0) + (membershipId ? 1 : 0);
+      const mobileLogin = !!mobileLoginUid && d.id === mobileLoginUid;
+      const score = (mobileLogin ? 2000 : 0) + (hasLogin ? 1000 : 0) + receipts.size * 100 + paymentIds.size * 80 + claimsSnap.size * 50 + (status === 'active' ? 10 : 0) + (membershipId ? 1 : 0);
       records.push({
         uid: d.id, uidShort: d.id.slice(-6), name: x.name || x.fullName || '', membershipId, district: x.district || '', status,
         registrationDate: toIso(x.registrationDate || x.createdAt), renewalDate: toIso(x.renewalDate || x.lastRenewalDate), expiryDate: toIso(x.expiryDate),
-        paymentId: x.paymentId || x.transactionId || '', hasLogin, receipts: receipts.size, payments: paymentIds.size, claims: claimsSnap.size,
+        paymentId: x.paymentId || x.transactionId || '', hasLogin, mobileLogin, receipts: receipts.size, payments: paymentIds.size, claims: claimsSnap.size,
         otherSubcollections: otherSubcols, score
       });
     }
     records.sort((a, b) => b.score - a.score || Date.parse(a.registrationDate || '9999-12-31') - Date.parse(b.registrationDate || '9999-12-31'));
+    const hasData = (r: any) => r.receipts > 0 || r.payments > 0 || r.claims > 0 || r.otherSubcollections.length > 0;
+    const loginRec = records.find(r => r.mobileLogin);
+    // Data on one record but the mobile login opens another, empty one → must be merged, never archived.
+    const mergeNeeded = records.length > 1 && !!loginRec && !hasData(loginRec) && records.some(r => !r.mobileLogin && hasData(r));
     const top = records[0], second = records[1];
-    const decisive = records.length > 1 && top.score > (second?.score || 0);
+    const decisive = records.length > 1 && !mergeNeeded && top.score > (second?.score || 0);
     const keepUid = decisive ? top.uid : '';
+    const keepRec = records.find(r => r.uid === keepUid);
     records.forEach(r => {
       r.keep = r.uid === keepUid;
-      r.canArchive = records.length > 1 && !!keepUid && !r.keep && !r.hasLogin && r.receipts === 0 && r.payments === 0 && r.claims === 0 && r.otherSubcollections.length === 0;
-      r.blockReason = r.keep || records.length < 2 ? '' : !keepUid ? 'manual' : r.hasLogin ? 'login' : (r.receipts || r.payments || r.claims || r.otherSubcollections.length) ? 'linked-data' : '';
+      // An extra record may carry another (non-mobile) login only when the KEEP record is the one the mobile login opens.
+      const loginOk = !r.hasLogin || (!r.mobileLogin && !!keepRec?.mobileLogin);
+      r.canArchive = records.length > 1 && !!keepUid && !r.keep && !r.mobileLogin && loginOk && !hasData(r);
+      r.blockReason = r.keep || records.length < 2 ? '' : mergeNeeded ? 'merge' : !keepUid ? 'manual' : r.mobileLogin || !loginOk ? 'login' : hasData(r) ? 'linked-data' : '';
     });
     const archivedSnap = await dbAdmin!.collection('archivedMembers').where('mobile', '==', mobile).limit(20).get();
     const archived = archivedSnap.docs.filter(a => !(a.data() || {}).restoredAt).map(a => { const y: any = a.data() || {}; return { uid: a.id, name: y.data?.name || '', membershipId: y.data?.membershipId || '', archivedAt: toIso(y.archivedAt) }; });
-    return { records, keepUid, recommendation: records.length < 2 ? 'SINGLE' : keepUid ? 'KEEP' : 'MANUAL_REVIEW', archived };
+    return { records, keepUid, mobileLoginUid, recommendation: records.length < 2 ? 'SINGLE' : mergeNeeded ? 'MERGE_NEEDED' : keepUid ? 'KEEP' : 'MANUAL_REVIEW', archived };
   };
 
   app.get(["/api/admin/helpdesk-records", "/admin/helpdesk-records"], async (req, res) => {
