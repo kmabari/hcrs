@@ -457,13 +457,14 @@ export default function RegistrationForm({
       try {
         const cleanMobile = form.getValues('mobile').replace(/\D/g, '').slice(-10);
         const usersRef = collection(db, 'users');
+        // Older/imported records may store the mobile as +91…, 91…, 0… or "+91 …".
         const q = query(
           usersRef, 
-          where('mobile', '==', cleanMobile), 
-          where('status', 'in', ['pending', 'active', 'offline', 'disabled']),
-          limit(1)
+          where('mobile', 'in', [cleanMobile, `+91${cleanMobile}`, `91${cleanMobile}`, `0${cleanMobile}`, `+91 ${cleanMobile}`]), 
+          limit(10)
         );
-        const res = await getDocs(q);
+        const resAll = await getDocs(q);
+        const res = { empty: !resAll.docs.some(d => ['pending', 'active', 'offline', 'disabled'].includes(String((d.data() as any).status || ''))) };
         if (!res.empty) {
           toast.error("This mobile number is already registered. Please go back and log in. (ഈ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് നേരത്തെ രജിസ്റ്റർ ചെയ്തതാണ്. ദയവായി ലോഗിൻ ചെയ്യുക.)");
           toast.dismiss(loadingToast);

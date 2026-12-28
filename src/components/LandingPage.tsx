@@ -2868,9 +2868,9 @@ export default function LandingPage({
                         <Phone className="absolute left-4 top-3.5 w-4 h-4 text-slate-400" />
                         <Input 
                           type="tel"
-                          maxLength={10}
+                          maxLength={16}
                           value={claimMobile}
-                          onChange={(e) => setClaimMobile(e.target.value.replace(/\D/g, ''))}
+                          onChange={(e) => { const d = e.target.value.replace(/\D/g, ''); setClaimMobile(d.length > 10 ? d.slice(-10) : d); }}
                           placeholder="**********"
                           className="pl-11 h-12 bg-white border border-slate-200 focus:border-[#c9a227] focus:ring-0 transition-all rounded-[6px] font-semibold font-mono text-lg text-slate-900"
                         />
@@ -2890,7 +2890,8 @@ export default function LandingPage({
                           let claimsSnap;
                           let submitted = false;
                           try {
-                            const claimsQ = query(collection(db, 'claims'), where('userMobile', '==', claimMobile.trim()), limit(1));
+                            const m10 = claimMobile.trim();
+                            const claimsQ = query(collection(db, 'claims'), where('userMobile', 'in', [m10, `+91${m10}`, `91${m10}`, `0${m10}`, `+91 ${m10}`]), limit(1));
                             claimsSnap = await getDocs(claimsQ);
                             if (claimsSnap && !claimsSnap.empty) {
                               submitted = true;
@@ -2900,8 +2901,20 @@ export default function LandingPage({
                           }
                           setUserHasSubmittedClaim(submitted);
 
-                          const q = query(collection(db, 'users'), where('mobile', '==', claimMobile.trim()), limit(1));
-                          const querySnapshot = await getDocs(q);
+                          // Same tolerant lookup as Member Sign In: older/imported records may store the
+                          // mobile as +91…, 91…, 0…, "+91 …", a number, or only in the placeholder email.
+                          const m10 = claimMobile.trim();
+                          const usersCol = collection(db, 'users');
+                          let foundDocs: any[] = [];
+                          const tryQ = async (q: any) => {
+                            if (foundDocs.length) return;
+                            try { const s = await getDocs(q); if (!s.empty) foundDocs = s.docs; } catch (_) {}
+                          };
+                          await tryQ(query(usersCol, where('mobile', 'in', [m10, `+91${m10}`, `91${m10}`, `0${m10}`, `+91 ${m10}`]), limit(5)));
+                          await tryQ(query(usersCol, where('mobile', '==', Number(m10)), limit(5)));
+                          await tryQ(query(usersCol, where('email', '==', `${m10}@hcrs.society`), limit(5)));
+                          for (const f of ['cleanMobile', 'phone', 'whatsapp']) await tryQ(query(usersCol, where(f, '==', m10), limit(5)));
+                          const querySnapshot = { empty: foundDocs.length === 0, docs: foundDocs };
                           if (!querySnapshot.empty) {
                             const foundUser = querySnapshot.docs[0].data();
                             const isPending = foundUser.status === 'pending';
@@ -2941,11 +2954,8 @@ export default function LandingPage({
 
                             setClaimResult('registered');
                           } else {
-                            toast.info('രജിസ്റ്റർ ചെയ്യാത്ത മൊബൈൽ നമ്പർ! പുതിയ മെമ്പർഷിപ്പിനായി ₹200 പെയ്മെന്റിലേക്ക് ഓട്ടോമാറ്റിക് ആയി മാറുന്നു...');
+                            toast.info('ഈ നമ്പർ കണ്ടെത്താനായില്ല. Member Sign In വഴി ശ്രമിക്കുക. (Number not found.)');
                             setClaimResult('not_found');
-                            setTimeout(() => {
-                              onRegisterWithMobile?.(claimMobile);
-                            }, 1500);
                           }
                         } catch (e: any) {
                           console.error("Verification error:", e);
@@ -3159,15 +3169,15 @@ export default function LandingPage({
                     
                     <div className="space-y-1">
                       <h3 className="text-xl font-semibold text-slate-900 uppercase tracking-tight leading-none">
-                        രജിസ്റ്റർ ചെയ്യാത്ത മൊബൈൽ നമ്പർ!
+                        ഈ നമ്പർ കണ്ടെത്താനായില്ല
                       </h3>
-                      <p className="text-[#c9a227] font-bold text-[10px] uppercase tracking-wider block pt-1">Unregistered Mobile Number</p>
+                      <p className="text-[#c9a227] font-bold text-[10px] uppercase tracking-wider block pt-1">Mobile Number Not Found</p>
                     </div>
 
                     <p className="text-slate-600 font-normal text-xs leading-relaxed max-w-md mx-auto">
-                      ഈ മൊബൈൽ നമ്പർ നിലവിൽ ഇതിൽ രജിസ്റ്റർ ചെയ്തിട്ടില്ല. രജിസ്റ്റർ ചെയ്ത മെമ്പർമാർക്ക് മാത്രമേ വിവര രജിസ്ട്രി ഫോം നൽകാൻ സാധിക്കുകയുള്ളൂ. ദയവായി പുതിയ മെമ്പർഷിപ്പ് എടുത്ത് ₹200 പെയ്മെന്റിലേക്ക് മാറുക.
+                      നിങ്ങൾ നിലവിൽ HCRS അംഗമാണെങ്കിൽ, പുതിയ മെമ്പർഷിപ്പ് എടുക്കരുത്. ആദ്യം താഴെയുള്ള <b>Member Sign In</b> വഴി മൊബൈൽ നമ്പറും പാസ്‌വേഡും നൽകി ലോഗിൻ ചെയ്യുക. എന്നിട്ടും കഴിയുന്നില്ലെങ്കിൽ ജില്ലാ ഹെൽപ്‌ഡെസ്കുമായി ബന്ധപ്പെടുക. ഇതുവരെ അംഗത്വം എടുക്കാത്തവർ മാത്രം പുതിയ മെമ്പർഷിപ്പ് (₹200) എടുക്കുക.
                       <br/>
-                      <span className="text-[10px] text-slate-400 font-normal block mt-3 uppercase tracking-wider leading-relaxed">This mobile number is not registered. Only registered active members can access the information registry. Please register as a new member with a payment of ₹200 first.</span>
+                      <span className="text-[10px] text-slate-400 font-normal block mt-3 uppercase tracking-wider leading-relaxed">If you are already a member, do not register again. Please use Member Sign In first. Only new members should register (₹200).</span>
                     </p>
 
                     <div className="pt-6 flex flex-col sm:flex-row gap-4">
@@ -3182,10 +3192,17 @@ export default function LandingPage({
                         Search Again
                       </Button>
                       <Button 
-                        onClick={() => onRegisterWithMobile?.(claimMobile)}
-                        className="flex-1 h-12 bg-[#c9a227] hover:bg-[#967414] text-white font-semibold uppercase text-[10px] tracking-wider rounded-[10px] shadow-sm"
+                        onClick={onLoginClick}
+                        className="flex-1 h-12 bg-[#1a2b5c] hover:bg-[#233875] text-white font-semibold uppercase text-[10px] tracking-wider rounded-[10px] shadow-sm"
                       >
-                         രജിസ്റ്റർ ചെയ്യുക ₹200 (Register Now)
+                        Member Sign In
+                      </Button>
+                      <Button 
+                        variant="outline"
+                        onClick={() => onRegisterWithMobile?.(claimMobile)}
+                        className="flex-1 h-12 border border-[#c9a227] text-[#967414] hover:bg-amber-50 font-semibold uppercase text-[10px] tracking-wider rounded-[10px]"
+                      >
+                         പുതിയ അംഗത്വം ₹200 (New Member)
                       </Button>
                     </div>
                   </div>
