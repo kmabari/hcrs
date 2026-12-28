@@ -4835,34 +4835,25 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-800 text-white text-[11px] sm:text-xs font-black uppercase tracking-wider shadow-2xs">
                       📂 <span>{tLabel('Select Applicable Categories', 'ലഭ്യമായ കാറ്റഗറികൾ തിരഞ്ഞെടുക്കുക')}</span>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                    <div className="flex flex-col gap-2 sm:gap-2.5 w-full min-w-0">
                       {CATEGORIES.map(cat => {
                         const isSel = selfCategories.includes(cat.id);
+                        const catId = cat.id;
                         return (
+                          <div key={cat.id} className="w-full min-w-0 space-y-2">
                           <div 
-                            key={cat.id} 
+
                             onClick={() => {
                               setSelfCategories(prev => prev.includes(cat.id) ? prev.filter(c => c !== cat.id) : [...prev, cat.id]);
                             }}
-                            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 border sm:border-2 rounded-xl cursor-pointer text-xs font-black flex items-center gap-2 transition-all shadow-2xs ${isSel ? 'border-brand-magenta bg-brand-magenta/[0.08] text-brand-magenta scale-[1.01]' : 'border-slate-300 bg-white hover:border-slate-400 text-slate-700'}`}
+                            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 border sm:border-2 rounded-xl cursor-pointer text-xs font-black flex items-center gap-2 w-full transition-all shadow-2xs ${isSel ? 'border-brand-magenta bg-brand-magenta/[0.08] text-brand-magenta scale-[1.01]' : 'border-slate-300 bg-white hover:border-slate-400 text-slate-700'}`}
                           >
                             <Checkbox checked={isSel} className="w-4 h-4 border-slate-300 pointer-events-none rounded" />
                             {cat.heading}
                           </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Detailed Inputs */}
-                    <div className="space-y-2.5 sm:space-y-3 w-full min-w-0">
-                      {selfCategories.map(catId => {
-                        const cat = CATEGORIES.find(c => c.id === catId);
-                        return (
-                          <div key={catId} className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 sm:p-3.5 border sm:border-2 border-slate-300 rounded-xl sm:rounded-2xl bg-white gap-2.5 sm:gap-3 shadow-xs w-full min-w-0">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#003366] text-white text-[11px] sm:text-xs font-black tracking-wide shadow-2xs shrink-0 self-start sm:self-auto max-w-full">
-                              📂 <span className="truncate max-w-[200px] sm:max-w-none">{cat?.heading || catId}</span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full sm:w-80 min-w-0">
+                          {isSel && (
+                          <div className="ml-3 sm:ml-6 p-2.5 sm:p-3.5 border-l-4 border-l-brand-magenta/60 border-y border-r border-slate-200 rounded-r-xl sm:rounded-r-2xl bg-slate-50 gap-2.5 sm:gap-3 shadow-xs w-full min-w-0">
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full min-w-0">
                               <div className="space-y-1 w-full min-w-0">
                                 <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-600 text-white text-[9.5px] sm:text-[10px] font-black uppercase">
                                   💰 <span>{t('Paid', 'നൽകിയത്')}</span>
@@ -4888,10 +4879,15 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                                 />
                               </div>
                             </div>
+                          {catId === 'other' && <p className="text-[10.5px] font-bold text-amber-800 mt-2">{tLabel('Write below in Notes how this amount was paid', 'ഈ തുക ഏത് രീതിയിലാണ് നൽകിയതെന്ന് താഴെ നോട്ട് കോളത്തിൽ എഴുതുക')}</p>}
+                          </div>
+                          )}
                           </div>
                         );
                       })}
                     </div>
+
+                    
                   </div>
                 )}
 
@@ -5479,12 +5475,14 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <span>{tLabel('Select Applicable Categories', 'ലഭ്യമായ കാറ്റഗറികൾ തിരഞ്ഞെടുക്കുക')}</span>
                       </Label>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                    <div className="flex flex-col gap-2 sm:gap-2.5 w-full min-w-0">
                       {CATEGORIES.map(cat => {
                         const isSel = spouseCategories.includes(cat.id);
+                        const catId = cat.id;
                         return (
+                          <div key={cat.id} className="w-full min-w-0 space-y-2">
                           <div 
-                            key={cat.id} 
+
                             onClick={() => {
                               setSpouseCategories(prev => prev.includes(cat.id) ? prev.filter(c => c !== cat.id) : [...prev, cat.id]);
                             }}
@@ -5493,20 +5491,9 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                             <Checkbox checked={isSel} className="w-4 h-4 border-slate-300 pointer-events-none rounded" />
                             {cat.heading}
                           </div>
-                        );
-                      })}
-                    </div>
-
-                     {/* Detailed Inputs */}
-                    <div className="space-y-2.5 sm:space-y-3 w-full min-w-0">
-                      {spouseCategories.map(catId => {
-                        const cat = CATEGORIES.find(c => c.id === catId);
-                        return (
-                          <div key={catId} className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 sm:p-3.5 border sm:border-2 border-rose-100 rounded-xl sm:rounded-2xl bg-rose-50/20 gap-2.5 sm:gap-3 shadow-xs w-full min-w-0">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-pink-700 text-white text-[11px] sm:text-xs font-black tracking-wide shadow-2xs shrink-0 self-start sm:self-auto max-w-full">
-                              📂 <span className="truncate max-w-[200px] sm:max-w-none">{cat?.heading || catId}</span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full sm:w-80 min-w-0">
+                          {isSel && (
+                          <div className="ml-3 sm:ml-6 p-2.5 sm:p-3.5 border-l-4 border-l-rose-400 border-y border-r border-slate-200 rounded-r-xl sm:rounded-r-2xl bg-slate-50 gap-2.5 sm:gap-3 shadow-xs w-full min-w-0">
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full min-w-0">
                               <div className="space-y-1 w-full min-w-0">
                                 <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-600 text-white text-[9.5px] sm:text-[10px] font-black uppercase">
                                   💰 <span>{t('Paid', 'നൽകിയത്')}</span>
@@ -5532,10 +5519,15 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                                 />
                               </div>
                             </div>
+                          {catId === 'other' && <p className="text-[10.5px] font-bold text-amber-800 mt-2">{tLabel('Write below in Notes how this amount was paid', 'ഈ തുക ഏത് രീതിയിലാണ് നൽകിയതെന്ന് താഴെ നോട്ട് കോളത്തിൽ എഴുതുക')}</p>}
+                          </div>
+                          )}
                           </div>
                         );
                       })}
                     </div>
+
+                     
                   </div>
                 )}
 
@@ -6105,12 +6097,14 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <span>{tLabel('Select Applicable Categories', 'ലഭ്യമായ കാറ്റഗറികൾ തിരഞ്ഞെടുക്കുക')}</span>
                       </Label>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                    <div className="flex flex-col gap-2 sm:gap-2.5 w-full min-w-0">
                       {CATEGORIES.map(cat => {
                         const isSel = parentCategories.includes(cat.id);
+                        const catId = cat.id;
                         return (
+                          <div key={cat.id} className="w-full min-w-0 space-y-2">
                           <div 
-                            key={cat.id} 
+
                             onClick={() => {
                               setParentCategories(prev => prev.includes(cat.id) ? prev.filter(c => c !== cat.id) : [...prev, cat.id]);
                             }}
@@ -6119,20 +6113,9 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                             <Checkbox checked={isSel} className="w-4 h-4 border-slate-300 pointer-events-none rounded" />
                             {cat.heading}
                           </div>
-                        );
-                      })}
-                    </div>
-
-                     {/* Detailed Inputs */}
-                    <div className="space-y-2.5 sm:space-y-3 w-full min-w-0">
-                      {parentCategories.map(catId => {
-                        const cat = CATEGORIES.find(c => c.id === catId);
-                        return (
-                          <div key={catId} className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 sm:p-3.5 border sm:border-2 border-amber-100 rounded-xl sm:rounded-2xl bg-amber-50/20 gap-2.5 sm:gap-3 shadow-xs w-full min-w-0">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-700 text-white text-[11px] sm:text-xs font-black tracking-wide shadow-2xs shrink-0 self-start sm:self-auto max-w-full">
-                              📂 <span className="truncate max-w-[200px] sm:max-w-none">{cat?.heading || catId}</span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full sm:w-80 min-w-0">
+                          {isSel && (
+                          <div className="ml-3 sm:ml-6 p-2.5 sm:p-3.5 border-l-4 border-l-amber-400 border-y border-r border-slate-200 rounded-r-xl sm:rounded-r-2xl bg-slate-50 gap-2.5 sm:gap-3 shadow-xs w-full min-w-0">
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full min-w-0">
                               <div className="space-y-1 w-full min-w-0">
                                 <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-600 text-white text-[9.5px] sm:text-[10px] font-black uppercase">
                                   💰 <span>{t('Paid', 'നൽകിയത്')}</span>
@@ -6158,10 +6141,15 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                                 />
                               </div>
                             </div>
+                          {catId === 'other' && <p className="text-[10.5px] font-bold text-amber-800 mt-2">{tLabel('Write below in Notes how this amount was paid', 'ഈ തുക ഏത് രീതിയിലാണ് നൽകിയതെന്ന് താഴെ നോട്ട് കോളത്തിൽ എഴുതുക')}</p>}
+                          </div>
+                          )}
                           </div>
                         );
                       })}
                     </div>
+
+                     
                   </div>
                 )}
 
@@ -6756,12 +6744,14 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                         <span>{tLabel('Select Applicable Categories', 'ലഭ്യമായ കാറ്റഗറികൾ തിരഞ്ഞെടുക്കുക')}</span>
                       </Label>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                    <div className="flex flex-col gap-2 sm:gap-2.5 w-full min-w-0">
                       {CATEGORIES.map(cat => {
                         const isSel = childCategories.includes(cat.id);
+                        const catId = cat.id;
                         return (
+                          <div key={cat.id} className="w-full min-w-0 space-y-2">
                           <div 
-                            key={cat.id} 
+
                             onClick={() => {
                               setChildCategories(prev => prev.includes(cat.id) ? prev.filter(c => c !== cat.id) : [...prev, cat.id]);
                             }}
@@ -6770,20 +6760,9 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                             <Checkbox checked={isSel} className="w-4 h-4 border-slate-300 pointer-events-none rounded" />
                             {cat.heading}
                           </div>
-                        );
-                      })}
-                    </div>
-
-                     {/* Detailed Inputs */}
-                    <div className="space-y-2.5 sm:space-y-3 w-full min-w-0">
-                      {childCategories.map(catId => {
-                        const cat = CATEGORIES.find(c => c.id === catId);
-                        return (
-                          <div key={catId} className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 sm:p-3.5 border sm:border-2 border-amber-100 rounded-xl sm:rounded-2xl bg-amber-50/20 gap-2.5 sm:gap-3 shadow-xs w-full min-w-0">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-700 text-white text-[11px] sm:text-xs font-black tracking-wide shadow-2xs shrink-0 self-start sm:self-auto max-w-full">
-                              📂 <span className="truncate max-w-[200px] sm:max-w-none">{cat?.heading || catId}</span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full sm:w-80 min-w-0">
+                          {isSel && (
+                          <div className="ml-3 sm:ml-6 p-2.5 sm:p-3.5 border-l-4 border-l-amber-400 border-y border-r border-slate-200 rounded-r-xl sm:rounded-r-2xl bg-slate-50 gap-2.5 sm:gap-3 shadow-xs w-full min-w-0">
+                            <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full min-w-0">
                               <div className="space-y-1 w-full min-w-0">
                                 <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-600 text-white text-[9.5px] sm:text-[10px] font-black uppercase">
                                   💰 <span>{t('Paid', 'നൽകിയത്')}</span>
@@ -6809,10 +6788,15 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
                                 />
                               </div>
                             </div>
+                          {catId === 'other' && <p className="text-[10.5px] font-bold text-amber-800 mt-2">{tLabel('Write below in Notes how this amount was paid', 'ഈ തുക ഏത് രീതിയിലാണ് നൽകിയതെന്ന് താഴെ നോട്ട് കോളത്തിൽ എഴുതുക')}</p>}
+                          </div>
+                          )}
                           </div>
                         );
                       })}
                     </div>
+
+                     
                   </div>
                 )}
 

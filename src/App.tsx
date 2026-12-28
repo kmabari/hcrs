@@ -4320,7 +4320,7 @@ export default function App() {
                   )}
 
                   {/* 2. ORANGE CARD: Statement & Verification Form */}
-                  <div className="rounded-2xl p-5 sm:p-6 text-white shadow-lg" style={{ backgroundColor: '#F08C1C' }}>
+                  <div className="rounded-2xl p-5 sm:p-6 text-white shadow-lg" style={{ backgroundColor: '#C2410C' }}>
                     <div className="flex items-center justify-between gap-3">
                       <h3 className="text-base sm:text-lg font-black leading-snug">സ്റ്റേറ്റ്മെന്റ് &amp; വെരിഫിക്കേഷൻ ഫോം</h3>
                       <span className="shrink-0 text-sm font-black px-3 py-1 rounded-full bg-white/25 border border-white/40">
@@ -4374,11 +4374,11 @@ export default function App() {
                     {formCount > 0 && (
                       <>
                         <div className="grid grid-cols-2 gap-3 mt-4">
-                          <div className="rounded-xl p-3 bg-white/20 border border-white/30">
+                          <div className="rounded-xl p-3 bg-black/25 border border-white/25">
                             <p className="text-xs font-bold leading-snug">ആകെ ബാക്കി തുക (അംഗം രേഖപ്പെടുത്തിയത്)</p>
                             <p className="text-lg sm:text-xl font-black font-mono mt-1">{inr(totalPendingSum)}</p>
                           </div>
-                          <div className="rounded-xl p-3 bg-white/20 border border-white/30">
+                          <div className="rounded-xl p-3 bg-black/25 border border-white/25">
                             <p className="text-xs font-bold leading-snug">കമ്പനി രേഖ പ്രകാരം</p>
                             {hasCompanyVerification ? (
                               <p className="text-lg sm:text-xl font-black font-mono mt-1">{inr(companyBalanceSum)}</p>
