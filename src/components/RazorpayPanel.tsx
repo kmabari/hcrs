@@ -32,6 +32,8 @@ export default function RazorpayPanel() {
   const [note, setNote] = useState<Record<string, string>>({});
   const [refundFor, setRefundFor] = useState<any>(null);
   const [reason, setReason] = useState('');
+  const [q, setQ] = useState('');
+  const [searchMode, setSearchMode] = useState('');   // the query whose results are shown
 
   const authedFetch = async (url: string, init?: RequestInit) => {
     const token = await auth.currentUser?.getIdToken();
@@ -43,12 +45,27 @@ export default function RazorpayPanel() {
   };
 
   const load = async (d = date) => {
+    if (searchMode) return search(searchMode);
     setLoading(true); setErr('');
     try { setData(await authedFetch(`/api/admin/razorpay-day?date=${d}`)); }
     catch (e: any) { setErr(e?.message || 'Load failed'); setData(null); }
     finally { setLoading(false); }
   };
-  const go = (d: string) => { setDate(d); setNote({}); load(d); };
+  const go = (d: string) => { setDate(d); setNote({}); setSearchMode(''); loadDay(d); };
+  const loadDay = async (d: string) => {
+    setLoading(true); setErr('');
+    try { setData(await authedFetch(`/api/admin/razorpay-day?date=${d}`)); }
+    catch (e: any) { setErr(e?.message || 'Load failed'); setData(null); }
+    finally { setLoading(false); }
+  };
+  const search = async (term: string) => {
+    const t = term.trim();
+    if (t.length < 6) { setErr('Payment ID, മൊബൈൽ നമ്പർ, 12 അക്ക UPI UTR, അല്ലെങ്കിൽ UPI ID നൽകുക'); return; }
+    setLoading(true); setErr(''); setFilter('all'); setSearchMode(t);
+    try { setData(await authedFetch(`/api/admin/razorpay-search?q=${encodeURIComponent(t)}`)); }
+    catch (e: any) { setErr(e?.message || 'Search failed'); setData(null); }
+    finally { setLoading(false); }
+  };
 
   const repair = async (r: any) => {
     setBusy(r.paymentId);
@@ -106,6 +123,19 @@ export default function RazorpayPanel() {
 
       {open && (
         <>
+          <div className="flex gap-2">
+            <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') search(q); }}
+              placeholder="മൊബൈൽ / UPI UTR (12 അക്കം) / Payment ID / UPI ID"
+              className="flex-1 min-w-0 h-11 px-3 rounded-xl border bg-white text-sm font-bold" />
+            <button type="button" onClick={() => search(q)} className="h-11 px-4 rounded-xl bg-indigo-700 text-white font-black cursor-pointer shrink-0">🔍 തിരയുക</button>
+          </div>
+          <p className="text-[11px] font-bold text-slate-500 -mt-1">കഴിഞ്ഞ 30 ദിവസത്തെ പേയ്മെന്റുകളിൽ തിരയും. Google Pay-യിലെ "CICA…" ID അല്ല, 12 അക്ക UPI UTR / Transaction ID നൽകുക.</p>
+          {searchMode && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-100 px-3 py-2">
+              <p className="text-xs font-black text-indigo-900 break-all">🔍 "{searchMode}" – തിരയൽ ഫലം ({data?.rows?.length ?? 0})</p>
+              <button type="button" onClick={() => { setSearchMode(''); setQ(''); loadDay(date); }} className="text-xs font-black text-indigo-800 underline cursor-pointer shrink-0">ദിവസത്തിലേക്ക് മടങ്ങുക</button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => go(shiftDay(date, -1))} className="h-10 px-3 rounded-xl bg-white border font-black cursor-pointer">◀</button>
             <input type="date" value={date} max={ymd(new Date())} onChange={e => e.target.value && go(e.target.value)} className="h-10 px-3 rounded-xl border bg-white font-bold" />
@@ -132,7 +162,7 @@ export default function RazorpayPanel() {
             </div>
           )}
 
-          {data && rows.length === 0 && !loading && <p className="text-sm font-bold text-slate-600">ഈ ദിവസം ഈ വിഭാഗത്തിൽ പേയ്മെന്റുകളില്ല.</p>}
+          {data && rows.length === 0 && !loading && <p className="text-sm font-bold text-slate-600">{searchMode ? 'ഈ വിവരത്തിൽ കഴിഞ്ഞ 30 ദിവസത്തിൽ Razorpay പേയ്മെന്റ് കണ്ടെത്തിയില്ല. പണം സൊസൈറ്റിയുടെ UPI / QR-ലേക്ക് നേരിട്ട് അടച്ചതാകാം.' : 'ഈ ദിവസം ഈ വിഭാഗത്തിൽ പേയ്മെന്റുകളില്ല.'}</p>}
 
           <div className="space-y-2">
             {rows.map((r: any) => {
@@ -144,7 +174,7 @@ export default function RazorpayPanel() {
                     {r.duplicate && <span className="text-[11px] font-black text-amber-800 bg-amber-100 rounded-full px-2 py-0.5">⚠ ഇരട്ട പേയ്മെന്റ്</span>}
                   </div>
                   <p className="text-sm font-bold text-slate-800 mt-0.5">{r.name || 'അംഗം കണ്ടെത്തിയില്ല'} {r.membershipId && <span className="text-indigo-700">• {r.membershipId}</span>} {r.mobile && <span className="text-slate-600">• {r.mobile}</span>}</p>
-                  <p className="text-[11px] font-mono text-slate-500 break-all">{r.paymentId}{r.vpa ? ` • ${r.vpa}` : ''}</p>
+                  <p className="text-[11px] font-mono text-slate-500 break-all">{r.paymentId}{r.vpa ? ` • ${r.vpa}` : ''}{r.utr ? ` • UTR ${r.utr}` : ''}</p>
                   <p className={`text-xs font-black mt-0.5 ${ui.cls}`}>{ui.label}{r.state === 'failed' && r.errorReason ? ` – ${r.errorReason}` : ''}</p>
                   {r.duplicate && r.state !== 'refunded' && <p className="text-[11px] font-bold text-amber-800 mt-0.5">ഒരേ നമ്പറിൽ നിന്ന് ഈ ദിവസം ഒന്നിലധികം {r.paymentType} പേയ്മെന്റ്. ഒന്ന് മാത്രം HCRS-ൽ ചേർക്കുക, ബാക്കി refund ചെയ്യുക.</p>}
 

@@ -4092,6 +4092,64 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
     return true;
   };
 
+  const buildRazorpayRows = async (items: any[], whoUid: string) => {
+    const clean = (v: any) => String(v || '').replace(/\D/g, '').slice(-10);
+    // Cancel fully refunded payments in HCRS first, so the list shows the final state.
+    for (const p of items) { if (isFullyRefunded(p)) { try { await markRazorpayRefund(p, `razorpay-panel:${whoUid}`); } catch (_) {} } }
+    const payRefs = items.map(p => dbAdmin!.collection('payments').doc(String(p.id)));
+    const payDocs = payRefs.length ? await dbAdmin.getAll(...payRefs) : [];
+    const payMap = new Map<string, any>(payDocs.map(x => [x.id, x.exists ? x.data() : null]));
+    const memberIds = new Set<string>();
+    items.forEach(p => { const pd = payMap.get(String(p.id)); const mid = String(pd?.memberId || p?.notes?.memberId || ''); if (mid && !mid.includes('/')) memberIds.add(mid); });
+    const userDocs = memberIds.size ? await dbAdmin.getAll(...[...memberIds].map(id => dbAdmin!.collection('users').doc(id))) : [];
+    const userMap = new Map<string, any>(userDocs.map(x => [x.id, x.exists ? x.data() : null]));
+    const rows = items.map(p => {
+      const notes = p?.notes || {};
+      const pd: any = payMap.get(String(p.id)) || null;
+      const memberUid = String(pd?.memberId || notes.memberId || '');
+      const u: any = userMap.get(memberUid) || null;
+      const paymentType = notes.paymentType || (Number(p.amount) === 10000 ? 'renewal' : Number(p.amount) === 20000 ? 'registration' : '');
+      const refunded = isFullyRefunded(p) || pd?.status === 'REFUNDED';
+      const hcrsRecorded = pd?.status === 'SUCCESS';
+      const state = refunded ? 'refunded' : p.status === 'captured' ? (hcrsRecorded ? 'recorded' : 'unrecorded') : (p.status === 'failed' ? 'failed' : String(p.status || ''));
+      return {
+        paymentId: p.id, orderId: p.order_id || '', amount: Number(p.amount || 0) / 100, status: p.status || '', method: p.method || '',
+        createdAt: p.created_at ? new Date(Number(p.created_at) * 1000).toISOString() : '', paymentType, state, hcrsRecorded, refunded,
+        mobile: clean(notes.mobile || p.contact || u?.mobile), memberUid, name: u?.name || u?.fullName || '', membershipId: u?.membershipId || u?.memberId || '',
+        vpa: p.vpa || '', errorReason: p.error_description || '', utr: String(p?.acquirer_data?.rrn || p?.acquirer_data?.upi_transaction_id || '')
+      };
+    });
+    // Duplicate = same mobile + same payment type, more than one live captured payment that day.
+    const groups = new Map<string, any[]>();
+    rows.filter(r => r.status === 'captured' && !r.refunded && r.mobile).forEach(r => { const k = `${r.mobile}|${r.paymentType}`; groups.set(k, [...(groups.get(k) || []), r]); });
+    // Refund eligibility: not recorded in HCRS, or the member has another successful payment of the same type.
+    for (const r of rows as any[]) {
+      const g = groups.get(`${r.mobile}|${r.paymentType}`) || [];
+      r.duplicate = g.length > 1;
+      r.canRefund = false; r.refundBlock = '';
+      if (r.status !== 'captured' || r.refunded) continue;
+      if (!r.hcrsRecorded) { r.canRefund = true; continue; }
+      const others = await dbAdmin.collection('payments').where('memberId', '==', r.memberUid).where('status', '==', 'SUCCESS').get();
+      const hasOther = others.docs.some(x => x.id !== r.paymentId && String((x.data() as any).paymentType || '') === String(r.paymentType || ''));
+      r.canRefund = hasOther;
+      r.refundBlock = hasOther ? '' : 'only_payment';
+    }
+    rows.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const sum = (f: (r: any) => boolean) => rows.filter(f).reduce((t, r) => t + r.amount, 0);
+    const summary = {
+      total: rows.length,
+      captured: rows.filter(r => r.status === 'captured' && !r.refunded).length,
+      recorded: rows.filter(r => r.state === 'recorded').length,
+      unrecorded: rows.filter(r => r.state === 'unrecorded').length,
+      refunded: rows.filter(r => r.state === 'refunded').length,
+      failed: rows.filter(r => r.state === 'failed').length,
+      duplicates: rows.filter((r: any) => r.duplicate).length,
+      amountCaptured: sum(r => r.status === 'captured' && !r.refunded),
+      amountRefunded: sum(r => r.refunded)
+    };
+    return { rows, summary };
+  };
+
   // RAZORPAY DAY VIEW (main admin only): every Razorpay payment of one IST day with its HCRS status,
   // member, duplicate warning and whether it may be refunded from HCRS.
   app.get(["/api/admin/razorpay-day", "/admin/razorpay-day"], async (req, res) => {
@@ -4116,63 +4174,57 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
         items.push(...list);
         if (list.length < 100) break;
       }
-      // Cancel fully refunded payments in HCRS first, so the list shows the final state.
-      for (const p of items) { if (isFullyRefunded(p)) { try { await markRazorpayRefund(p, `razorpay-day:${who.uid}`); } catch (_) {} } }
-      const payRefs = items.map(p => dbAdmin!.collection('payments').doc(String(p.id)));
-      const payDocs = payRefs.length ? await dbAdmin.getAll(...payRefs) : [];
-      const payMap = new Map<string, any>(payDocs.map(x => [x.id, x.exists ? x.data() : null]));
-      const memberIds = new Set<string>();
-      items.forEach(p => { const pd = payMap.get(String(p.id)); const mid = String(pd?.memberId || p?.notes?.memberId || ''); if (mid && !mid.includes('/')) memberIds.add(mid); });
-      const userDocs = memberIds.size ? await dbAdmin.getAll(...[...memberIds].map(id => dbAdmin!.collection('users').doc(id))) : [];
-      const userMap = new Map<string, any>(userDocs.map(x => [x.id, x.exists ? x.data() : null]));
-      const rows = items.map(p => {
-        const notes = p?.notes || {};
-        const pd: any = payMap.get(String(p.id)) || null;
-        const memberUid = String(pd?.memberId || notes.memberId || '');
-        const u: any = userMap.get(memberUid) || null;
-        const paymentType = notes.paymentType || (Number(p.amount) === 10000 ? 'renewal' : Number(p.amount) === 20000 ? 'registration' : '');
-        const refunded = isFullyRefunded(p) || pd?.status === 'REFUNDED';
-        const hcrsRecorded = pd?.status === 'SUCCESS';
-        const state = refunded ? 'refunded' : p.status === 'captured' ? (hcrsRecorded ? 'recorded' : 'unrecorded') : (p.status === 'failed' ? 'failed' : String(p.status || ''));
-        return {
-          paymentId: p.id, orderId: p.order_id || '', amount: Number(p.amount || 0) / 100, status: p.status || '', method: p.method || '',
-          createdAt: p.created_at ? new Date(Number(p.created_at) * 1000).toISOString() : '', paymentType, state, hcrsRecorded, refunded,
-          mobile: clean(notes.mobile || p.contact || u?.mobile), memberUid, name: u?.name || u?.fullName || '', membershipId: u?.membershipId || u?.memberId || '',
-          vpa: p.vpa || '', errorReason: p.error_description || ''
-        };
-      });
-      // Duplicate = same mobile + same payment type, more than one live captured payment that day.
-      const groups = new Map<string, any[]>();
-      rows.filter(r => r.status === 'captured' && !r.refunded && r.mobile).forEach(r => { const k = `${r.mobile}|${r.paymentType}`; groups.set(k, [...(groups.get(k) || []), r]); });
-      // Refund eligibility: not recorded in HCRS, or the member has another successful payment of the same type.
-      for (const r of rows as any[]) {
-        const g = groups.get(`${r.mobile}|${r.paymentType}`) || [];
-        r.duplicate = g.length > 1;
-        r.canRefund = false; r.refundBlock = '';
-        if (r.status !== 'captured' || r.refunded) continue;
-        if (!r.hcrsRecorded) { r.canRefund = true; continue; }
-        const others = await dbAdmin.collection('payments').where('memberId', '==', r.memberUid).where('status', '==', 'SUCCESS').get();
-        const hasOther = others.docs.some(x => x.id !== r.paymentId && String((x.data() as any).paymentType || '') === String(r.paymentType || ''));
-        r.canRefund = hasOther;
-        r.refundBlock = hasOther ? '' : 'only_payment';
-      }
-      rows.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-      const sum = (f: (r: any) => boolean) => rows.filter(f).reduce((t, r) => t + r.amount, 0);
-      const summary = {
-        total: rows.length,
-        captured: rows.filter(r => r.status === 'captured' && !r.refunded).length,
-        recorded: rows.filter(r => r.state === 'recorded').length,
-        unrecorded: rows.filter(r => r.state === 'unrecorded').length,
-        refunded: rows.filter(r => r.state === 'refunded').length,
-        failed: rows.filter(r => r.state === 'failed').length,
-        duplicates: rows.filter((r: any) => r.duplicate).length,
-        amountCaptured: sum(r => r.status === 'captured' && !r.refunded),
-        amountRefunded: sum(r => r.refunded)
-      };
+      const { rows, summary } = await buildRazorpayRows(items, who.uid);
       return res.json({ success: true, date: dateStr, summary, rows });
     } catch (err: any) {
       console.error("[Razorpay Day] Error:", err?.message || err);
       return res.status(500).json({ error: "Razorpay day lookup failed." });
+    }
+  });
+
+  // RAZORPAY SEARCH (main admin only): Payment ID, Order ID, or mobile / 12-digit UPI UTR / UPI ID in the last 30 days.
+  app.get(["/api/admin/razorpay-search", "/admin/razorpay-search"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: "HCRS server database connection is unavailable." });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: "Main admin access is required" });
+      const q = String(req.query.q || '').trim();
+      if (q.length < 6) return res.status(400).json({ error: "Enter a Payment ID, Order ID, mobile number or UPI UTR." });
+      const { keyId, keySecret } = getRazorpayCredentials();
+      if (!keyId || !keySecret) return res.status(503).json({ error: "Razorpay credentials are unavailable." });
+      const authHeader = "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+      const rp = async (url: string) => { const r = await fetch(url, { headers: { Authorization: authHeader } }); const b: any = await r.json().catch(() => ({})); if (!r.ok) throw new Error(b?.error?.description || 'Razorpay lookup failed'); return b; };
+      let items: any[] = [];
+      if (/^pay_[A-Za-z0-9]+$/.test(q)) {
+        items = [await rp(`https://api.razorpay.com/v1/payments/${encodeURIComponent(q)}`)];
+      } else if (/^order_[A-Za-z0-9]+$/.test(q)) {
+        const b = await rp(`https://api.razorpay.com/v1/orders/${encodeURIComponent(q)}/payments`);
+        items = Array.isArray(b.items) ? b.items : [];
+      } else {
+        const digits = q.replace(/\D/g, '');
+        const mobile = digits.length >= 10 && digits.length <= 12 && !/^\d{12}$/.test(q) ? digits.slice(-10) : '';
+        const utr = /^\d{12}$/.test(q) ? q : '';
+        const vpa = q.includes('@') ? q.toLowerCase() : '';
+        const clean = (v: any) => String(v || '').replace(/\D/g, '').slice(-10);
+        const nowS = Math.floor(Date.now() / 1000), fromS = nowS - 30 * 86400;
+        for (let skip = 0; skip < 5000; skip += 100) {
+          const b = await rp(`https://api.razorpay.com/v1/payments?from=${fromS}&to=${nowS}&count=100&skip=${skip}`);
+          const list: any[] = Array.isArray(b.items) ? b.items : [];
+          for (const p of list) {
+            const ad = p?.acquirer_data || {};
+            const hit = (utr && (String(ad.rrn || '') === utr || String(ad.upi_transaction_id || '') === utr || String(ad.bank_transaction_id || '') === utr))
+              || (mobile && (clean(p.contact) === mobile || clean(p?.notes?.mobile) === mobile))
+              || (vpa && String(p.vpa || '').toLowerCase() === vpa);
+            if (hit) items.push(p);
+          }
+          if (list.length < 100) break;
+        }
+      }
+      const { rows, summary } = await buildRazorpayRows(items, who.uid);
+      return res.json({ success: true, q, summary, rows });
+    } catch (err: any) {
+      console.error("[Razorpay Search] Error:", err?.message || err);
+      return res.status(500).json({ error: err?.message || "Razorpay search failed." });
     }
   });
 
