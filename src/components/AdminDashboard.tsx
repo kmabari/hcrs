@@ -30,6 +30,7 @@ import BackupRestoreManager from './BackupRestoreManager';
 import CampaignTemplateManager from './CampaignTemplateManager';
 import AdminReportsTab from './AdminReportsTab';import DuplicateSerialDryRunReport from './DuplicateSerialDryRunReport';
 import PaymentOperationsManager from './PaymentOperationsManager';
+import RazorpayPanel from './RazorpayPanel';
 import VideoUpdatesManager from './VideoUpdatesManager';
 import { 
   printCourtClaimReport, 
@@ -3525,7 +3526,10 @@ export default function AdminDashboard({
 
         {/* MAIN ADMIN HELP DESK: mobile search → member + card + payment check/repair */}
         {isSuperAdmin && (
+          <>
           <HelpDeskPanel members={members} claims={claims} getStatus={getEffectiveMemberStatus} onViewCard={(m) => setViewingMember(m)} onEditMember={(m) => { originalEditingMobileRef.current = (m.mobile || '').replace(/\D/g, ''); setEditingMember(m); }} />
+          <div className="mt-3"><RazorpayPanel /></div>
+          </>
         )}
 
         {/* TOP QUICK NAVIGATION TABS BAR - Always accessible on all screen sizes */}
