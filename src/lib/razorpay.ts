@@ -291,6 +291,12 @@ export async function processRazorpayPayment(
     return showInteractiveDemoPaymentModal(orderData, options);
   }
 
+  // Remember this renewal order: if the UPI app reloads the page the checkout callback is lost,
+  // and reconcilePendingRenewal() lets the server finish recording it from Razorpay itself.
+  if (paymentType === 'renewal' && orderData.orderId) {
+    try { localStorage.setItem(PENDING_RENEWAL_KEY, JSON.stringify({ orderId: orderData.orderId, memberId: memberId || '', ts: Date.now() })); } catch (_) {}
+  }
+
   // 3. Launch Official Razorpay Modal
   return new Promise<VerifiedPaymentDetails>((resolve, reject) => {
     const razorpayOptions = {
@@ -339,6 +345,7 @@ export async function processRazorpayPayment(
           }
 
           const verifyData = await verifyRes.json();
+          if (paymentType === 'renewal') { try { localStorage.removeItem(PENDING_RENEWAL_KEY); } catch (_) {} }
           resolve(verifyData.paymentDetails);
         } catch (err: any) {
           reject(err);
@@ -354,3 +361,38 @@ export async function processRazorpayPayment(
   });
 }
 
+
+
+const PENDING_RENEWAL_KEY = 'hcrs_pending_renewal_order';
+
+export type ReconcileResult = 'none' | 'recorded' | 'already_recorded' | 'authorized' | 'not_captured' | 'no_payment' | 'unresolved' | 'error';
+
+/**
+ * Checks the member's last renewal order with the server (which asks Razorpay directly).
+ * 'recorded' / 'already_recorded' = the renewal is now saved; the pending marker is cleared.
+ */
+export async function reconcilePendingRenewal(): Promise<ReconcileResult> {
+  let pending: any = null;
+  try { pending = JSON.parse(localStorage.getItem(PENDING_RENEWAL_KEY) || 'null'); } catch (_) { pending = null; }
+  if (!pending?.orderId) return 'none';
+  // Orders older than 3 days are not checked any more.
+  if (Date.now() - Number(pending.ts || 0) > 3 * 24 * 3600 * 1000) {
+    try { localStorage.removeItem(PENDING_RENEWAL_KEY); } catch (_) {}
+    return 'none';
+  }
+  try {
+    const r = await fetch('/api/razorpay/reconcile-order', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: pending.orderId })
+    });
+    const d = await r.json().catch(() => ({}));
+    const status = String(d.status || (r.ok ? 'error' : 'error')) as ReconcileResult;
+    const ageMin = (Date.now() - Number(pending.ts || 0)) / 60000;
+    if (status === 'recorded' || status === 'already_recorded' || ((status === 'no_payment' || status === 'not_captured') && ageMin > 30)) {
+      try { localStorage.removeItem(PENDING_RENEWAL_KEY); } catch (_) {}
+    }
+    return status;
+  } catch (_) {
+    return 'error';
+  }
+}

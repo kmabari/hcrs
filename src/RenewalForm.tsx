@@ -10,7 +10,7 @@ import { db, handleFirestoreError, OperationType } from './lib/firebase';
 import { collection, query, where, getDocs, doc, updateDoc, serverTimestamp, limit, addDoc } from 'firebase/firestore';
 import { UserProfile } from './types';
 import Logo from './Logo';
-import { processRazorpayPayment } from './lib/razorpay';
+import { processRazorpayPayment, reconcilePendingRenewal } from './lib/razorpay';
 import { subscribeToOrgSettings, OrgSettings, defaultSettings } from './lib/cms';
 import { getUpiQrImageUrl, HCRS_OFFICIAL_UPI_ID, HCRS_OFFICIAL_UPI_NAME, HCRS_OFFICIAL_MERCHANT_QR_IMAGE_URL } from './lib/upi';
 
@@ -83,6 +83,17 @@ export default function RenewalForm({ onBack, onSuccess, initialMobile }: Renewa
     setIsProcessingRazorpay(true);
     const loadingToast = toast.loading('Initiating Razorpay Renewal Payment...');
     try {
+      // Never take a second payment while an earlier one may still be unrecorded.
+      const prev = await reconcilePendingRenewal();
+      if (prev === 'recorded' || prev === 'already_recorded') {
+        toast.success('നിങ്ങളുടെ മുമ്പത്തെ renewal പണമടവ് രേഖപ്പെടുത്തി. വീണ്ടും പണമടയ്ക്കേണ്ടതില്ല. (Your earlier renewal payment has been recorded.)', { id: loadingToast, duration: 8000 });
+        setTimeout(() => window.location.reload(), 2500);
+        return;
+      }
+      if (prev === 'authorized' || prev === 'unresolved') {
+        toast.error('നിങ്ങളുടെ മുമ്പത്തെ പണമടവ് പരിശോധനയിലാണ്. വീണ്ടും പണമടയ്ക്കരുത്; Payment ID സഹിതം ജില്ലാ ഹെൽപ്‌ഡെസ്കിനെ അറിയിക്കുക. (Earlier payment is still being processed. Do not pay again.)', { id: loadingToast, duration: 10000 });
+        return;
+      }
       const paymentDetails = await processRazorpayPayment({
         paymentType: 'renewal',
         memberId: foundMember.uid,

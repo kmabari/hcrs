@@ -5295,37 +5295,10 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
 
   // ============================================================================
   // RAZORPAY WEBHOOK ENDPOINT
-  // Receives asynchronous payment updates (payment.captured, order.paid, payment.failed)
-  // ============================================================================
-  app.post(["/api/razorpay/webhook", "/razorpay/webhook"], async (req, res) => {
-    try {
-      const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || "";
-      const signature = req.headers['x-razorpay-signature'] as string;
-
-      if (!webhookSecret) {
-        return res.status(503).json({ status: "webhook_not_configured" });
-      }
-      if (!signature) {
-        return res.status(400).json({ status: "missing_signature" });
-      }
-      const rawBody = (req as any).rawBody;
-      if (!rawBody) {
-        return res.status(400).json({ status: "missing_raw_body" });
-      }
-      const expectedSig = crypto.createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
-      const providedBuffer = Buffer.from(signature);
-      const expectedBuffer = Buffer.from(expectedSig);
-      if (providedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(providedBuffer, expectedBuffer)) {
-        console.error("Razorpay Webhook Signature Mismatch!");
-        return res.status(400).json({ status: "invalid_signature" });
-      }
-
-      const eventData = req.body || {};
-      const event = eventData.event;
-
-      if (event === 'payment.captured' || event === 'order.paid') {
-        const paymentEntity = eventData.payload?.payment?.entity;
-        if (paymentEntity) {
+  // Applies a Razorpay payment that Razorpay reports as captured (registration ₹200 / renewal ₹100)
+  // to the member named in the order notes. Idempotent: safe to call from the webhook and from
+  // the member's own browser when the checkout callback never reached the server.
+  const applyCapturedRazorpayPayment = async (paymentEntity: any, source: string): Promise<string> => {
           const paymentId = paymentEntity.id;
           const orderId = paymentEntity.order_id;
           const amountPaise = paymentEntity.amount;
@@ -5337,12 +5310,12 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
               const orderRes = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}`, { headers: { Authorization: authHeader } });
               if (orderRes.ok) {
                 const verifiedOrder:any = await orderRes.json();
-                if (Number(verifiedOrder.amount) !== Number(amountPaise)) return res.status(409).json({ status: "amount_mismatch" });
+                if (Number(verifiedOrder.amount) !== Number(amountPaise)) return "amount_mismatch";
                 notes = verifiedOrder.notes || notes;
               }
             }
           } catch (orderErr:any) {
-            console.warn("[Razorpay Webhook] Order verification notice:", orderErr?.message || orderErr);
+            console.warn("[Razorpay Apply] Order verification notice:", orderErr?.message || orderErr);
           }
           const paymentType = notes.paymentType || (amountPaise === 20000 ? 'registration' : amountPaise === 10000 ? 'renewal' : '');
           let memberId = String(notes.memberId || '').trim();
@@ -5357,7 +5330,7 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
             if (matched) memberId = matched.id;
           }
 
-          console.log(`[Razorpay Webhook] Event: ${event}, PaymentID: ${paymentId}, Type: ${paymentType}, MemberId: ${memberId}`);
+          console.log(`[Razorpay Apply] Event: ${event}, PaymentID: ${paymentId}, Type: ${paymentType}, MemberId: ${memberId}`);
 
           if (dbAdmin && memberId && ['registration','renewal'].includes(paymentType) && ((paymentType === 'registration' && amountPaise === 20000) || (paymentType === 'renewal' && amountPaise === 10000))) {
             try {
@@ -5382,7 +5355,7 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
                   paymentType,
                   memberId,
                   status: 'SUCCESS',
-                  source: 'webhook',
+                  source,
                   verifiedAt: admin.firestore.FieldValue.serverTimestamp()
                 }, { merge: true });
 
@@ -5450,15 +5423,83 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
                       status: 'Paid', paymentDate: now.toISOString().split('T')[0],
                       createdAt: admin.firestore.FieldValue.serverTimestamp(),
                       memberId: userData.membershipId || userData.memberId || memberId,
-                      source: 'webhook'
+                      source
                     }, { merge: true });
                   }
                 }
               }
             } catch (dbAdminErr: any) {
-              console.warn("[Razorpay Webhook] Firestore write notice:", dbAdminErr?.message || dbAdminErr);
+              console.warn("[Razorpay Apply] Firestore write notice:", dbAdminErr?.message || dbAdminErr);
             }
           }
+    return 'done';
+  };
+
+  // Self-healing: the member's browser asks the server to check its last Razorpay order.
+  // Used when the payment app (GPay/PhonePe) reloaded the page and the checkout callback was lost.
+  app.post(["/api/razorpay/reconcile-order", "/razorpay/reconcile-order"], async (req, res) => {
+    try {
+      const orderId = String(req.body?.orderId || '').trim();
+      if (!/^order_[A-Za-z0-9]+$/.test(orderId)) return res.status(400).json({ error: "Invalid order id" });
+      if (!dbAdmin) return res.status(503).json({ error: "Database unavailable" });
+      const { keyId, keySecret } = getRazorpayCredentials();
+      if (!keyId || !keySecret) return res.status(503).json({ error: "Razorpay not configured" });
+      const authHeader = "Basic " + Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+      const pr = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}/payments`, { headers: { Authorization: authHeader } });
+      if (!pr.ok) return res.status(502).json({ error: "Could not read order from Razorpay" });
+      const list: any = await pr.json();
+      const items: any[] = Array.isArray(list?.items) ? list.items : [];
+      const captured = items.find(p => p.status === 'captured');
+      if (!captured) {
+        const authorized = items.find(p => p.status === 'authorized');
+        return res.json({ status: authorized ? 'authorized' : items.length ? 'not_captured' : 'no_payment' });
+      }
+      const existing = await dbAdmin.collection('payments').doc(captured.id).get();
+      const alreadyRecorded = existing.exists && existing.data()?.status === 'SUCCESS';
+      const result = await applyCapturedRazorpayPayment(captured, 'browser-reconcile');
+      if (result === 'amount_mismatch') return res.status(409).json({ status: 'amount_mismatch' });
+      const after = await dbAdmin.collection('payments').doc(captured.id).get();
+      const recorded = after.exists && after.data()?.status === 'SUCCESS';
+      return res.json({ status: recorded ? (alreadyRecorded ? 'already_recorded' : 'recorded') : 'unresolved', paymentId: captured.id });
+    } catch (err: any) {
+      console.error("[Razorpay Reconcile] Error:", err?.message || err);
+      return res.status(500).json({ error: "Reconcile failed" });
+    }
+  });
+
+  // Receives asynchronous payment updates (payment.captured, order.paid, payment.failed)
+  // ============================================================================
+  app.post(["/api/razorpay/webhook", "/razorpay/webhook"], async (req, res) => {
+    try {
+      const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || "";
+      const signature = req.headers['x-razorpay-signature'] as string;
+
+      if (!webhookSecret) {
+        return res.status(503).json({ status: "webhook_not_configured" });
+      }
+      if (!signature) {
+        return res.status(400).json({ status: "missing_signature" });
+      }
+      const rawBody = (req as any).rawBody;
+      if (!rawBody) {
+        return res.status(400).json({ status: "missing_raw_body" });
+      }
+      const expectedSig = crypto.createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
+      const providedBuffer = Buffer.from(signature);
+      const expectedBuffer = Buffer.from(expectedSig);
+      if (providedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(providedBuffer, expectedBuffer)) {
+        console.error("Razorpay Webhook Signature Mismatch!");
+        return res.status(400).json({ status: "invalid_signature" });
+      }
+
+      const eventData = req.body || {};
+      const event = eventData.event;
+
+      if (event === 'payment.captured' || event === 'order.paid') {
+        const paymentEntity = eventData.payload?.payment?.entity;
+        if (paymentEntity) {
+          const applied = await applyCapturedRazorpayPayment(paymentEntity, 'webhook');
+          if (applied === 'amount_mismatch') return res.status(409).json({ status: "amount_mismatch" });
         }
       }
 

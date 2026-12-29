@@ -20,6 +20,7 @@ import { UserProfile } from './types';
 import { subscribeToOrgSettings, OrgSettings, defaultSettings, subscribeToAnnouncements, Announcement } from './lib/cms';
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
+import { reconcilePendingRenewal } from './lib/razorpay';
 import { DISTRICTS, CONSTITUENCIES, LOGO_URL, FALLBACK_LOGO_URL, getDistrictCode, getAssemblyCode, generateNewMembershipId } from './constants';
 import { INDIA_STATE_CODES } from './data/indiaLocations';
 import { Button } from '@/components/ui/button';
@@ -225,6 +226,20 @@ export default function App() {
     return 'loading';
   });
   const currentViewRef = useRef(view);
+  // If a renewal payment's checkout callback was lost (UPI app reloaded the page), finish it now.
+  useEffect(() => {
+    let cancelled = false;
+    const t = window.setTimeout(async () => {
+      const r = await reconcilePendingRenewal();
+      if (cancelled) return;
+      if (r === 'recorded') {
+        toast.success('നിങ്ങളുടെ renewal പണമടവ് രേഖപ്പെടുത്തി. കാലാവധി പുതുക്കി. (Your renewal payment has been recorded.)', { duration: 8000 });
+        window.setTimeout(() => window.location.reload(), 3000);
+      }
+    }, 2500);
+    return () => { cancelled = true; window.clearTimeout(t); };
+  }, []);
+
   useEffect(() => {
     currentViewRef.current = view;
   }, [view]);
