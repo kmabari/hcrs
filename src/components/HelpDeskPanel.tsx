@@ -354,14 +354,15 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard, 
             {!loading && !payErr && payRows.length === 0 && <p className="text-sm font-bold text-slate-600 mt-1">ഈ നമ്പറിൽ നിന്ന് പേയ്മെന്റ് കണ്ടെത്തിയില്ല.</p>}
             <div className="space-y-2 mt-1">
               {payRows.map(r => {
-                const captured = r.status === 'captured';
+                const refunded = !!r.refunded || r.status === 'refunded';
+                const captured = r.status === 'captured' && !refunded;
                 const needsRepair = captured && !r.hcrsRecorded;
                 return (
-                  <div key={r.paymentId} className={`rounded-lg border p-2.5 ${needsRepair ? 'border-rose-300 bg-rose-50' : 'border-slate-200'}`}>
+                  <div key={r.paymentId} className={`rounded-lg border p-2.5 ${needsRepair ? 'border-rose-300 bg-rose-50' : refunded ? 'border-slate-200 bg-slate-100 opacity-80' : 'border-slate-200'}`}>
                     <p className="font-black text-slate-900">₹{r.amount} <span className="text-xs text-slate-500">{r.paymentType} • {r.createdAt ? fmtDateTime(r.createdAt) : ''}</span></p>
                     <p className="text-[11px] font-mono text-slate-500 break-all">{r.paymentId}</p>
                     <p className={`text-xs font-black mt-0.5 ${needsRepair ? 'text-rose-700' : captured ? 'text-emerald-700' : 'text-slate-500'}`}>
-                      {needsRepair ? (String(r.paymentType || '').toLowerCase() === 'renewal' || Number(r.amount) === 100 ? '🔴 പണം വന്നു, പക്ഷേ Renewal രേഖപ്പെടുത്തിയിട്ടില്ല' : String(r.paymentType || '').toLowerCase() === 'registration' || Number(r.amount) === 200 ? '🔴 പണം വന്നു, പക്ഷേ അംഗത്വം രേഖപ്പെടുത്തിയിട്ടില്ല' : '🔴 പണം വന്നു, പക്ഷേ HCRS രേഖയിൽ ചേർന്നിട്ടില്ല') : captured ? '🟢 ശരിയായി ചേർന്നു' : `Razorpay status: ${r.status}`}
+                      {refunded ? '↩ Refund ചെയ്തു – ഈ പേയ്മെന്റും രസീതും റദ്ദാക്കി (Refunded – cancelled in HCRS)' : needsRepair ? (String(r.paymentType || '').toLowerCase() === 'renewal' || Number(r.amount) === 100 ? '🔴 പണം വന്നു, പക്ഷേ Renewal രേഖപ്പെടുത്തിയിട്ടില്ല' : String(r.paymentType || '').toLowerCase() === 'registration' || Number(r.amount) === 200 ? '🔴 പണം വന്നു, പക്ഷേ അംഗത്വം രേഖപ്പെടുത്തിയിട്ടില്ല' : '🔴 പണം വന്നു, പക്ഷേ HCRS രേഖയിൽ ചേർന്നിട്ടില്ല') : captured ? '🟢 ശരിയായി ചേർന്നു' : `Razorpay status: ${r.status}`}
                     </p>
                     {needsRepair && (
                       <button type="button" disabled={busyId === r.paymentId} onClick={() => repair(r)} className="mt-2 text-xs font-black bg-rose-600 text-white rounded-lg px-3 py-1.5 disabled:opacity-60">

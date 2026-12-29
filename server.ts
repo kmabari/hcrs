@@ -3501,6 +3501,7 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
       const payment:any = await razorpay.payments.fetch(paymentId);
       const expected = paymentType === 'registration' ? 20000 : 10000;
       if (!payment || payment.status !== 'captured' || Number(payment.amount) !== expected) return res.status(400).json({ error: "Captured Razorpay payment/amount could not be verified" });
+      if (Number(payment.amount_refunded || 0) > 0) return res.status(409).json({ error: "This payment has been refunded on Razorpay; it cannot be added to a member." });
       const capturedAt = payment.created_at ? new Date(Number(payment.created_at) * 1000) : new Date();
       const users = await dbAdmin.collection('users').where('mobile','==',mobile).limit(10).get();
       const ref = dbAdmin.collection('paymentExceptions').doc();
@@ -3550,6 +3551,7 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
       const {keyId,keySecret}=getRazorpayCredentials(); if(!keyId||!keySecret)return res.status(503).json({error:"Razorpay verification unavailable"});
       const razorpay=new Razorpay({key_id:keyId,key_secret:keySecret}); const payment:any=await razorpay.payments.fetch(String(request.paymentId)); const expected=request.paymentType==='registration'?20000:10000;
       if(!payment||payment.status!=='captured'||Number(payment.amount)!==expected)return res.status(409).json({error:"Fresh Razorpay verification failed"});
+      if (Number(payment.amount_refunded || 0) > 0) return res.status(409).json({ error: "This payment has been refunded on Razorpay; it cannot be added to a member." });
       const mobile=String(request.mobile||'').replace(/\D/g,'').slice(-10); const users=await dbAdmin.collection('users').where('mobile','==',mobile).limit(10).get(); const candidates=users.docs.filter(d=>String((d.data()||{}).status||'')!=='deleted');
       if(candidates.length!==1)return res.status(409).json({error:"Exactly one live member record is required; resolve duplicate/missing member first"});
       const memberDoc=candidates[0]; const member:any=memberDoc.data()||{}; const used=await dbAdmin.collection('payments').doc(String(request.paymentId)).get();
@@ -4037,6 +4039,59 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
   // HELP DESK (main admin only, read-only): Razorpay payments made from one mobile number in a
   // date window (max 16 days per call; the browser walks back 60 days in steps). Matches the
   // payment's contact number or its notes.mobile, then says whether HCRS recorded it.
+  // A Razorpay payment refunded in full is cancelled in HCRS automatically: the payment record and its
+  // receipt become "Refunded" (nothing is deleted), the member's top-level payment fields move to another
+  // successful payment if one exists, and an audit entry is written. Expiry is never changed here.
+  const isFullyRefunded = (p: any) => p && (p.status === 'refunded' || (Number(p.amount_refunded || 0) > 0 && Number(p.amount_refunded || 0) >= Number(p.amount || 0)));
+  const markRazorpayRefund = async (p: any, by: string): Promise<boolean> => {
+    if (!dbAdmin || !isFullyRefunded(p)) return false;
+    const paymentId = String(p.id || '');
+    if (!paymentId) return false;
+    const payRef = dbAdmin.collection('payments').doc(paymentId);
+    const payDoc = await payRef.get();
+    const pd: any = payDoc.exists ? payDoc.data() || {} : {};
+    if (pd.status === 'REFUNDED') return false;
+    await payRef.set({
+      paymentId, orderId: p.order_id || pd.orderId || '', amount: Number(p.amount || 0) / 100,
+      status: 'REFUNDED', paymentStatus: 'REFUNDED', previousStatus: pd.status || '',
+      amountRefunded: Number(p.amount_refunded || p.amount || 0) / 100,
+      refundedAt: admin.firestore.FieldValue.serverTimestamp(), refundSource: by
+    }, { merge: true });
+    const memberUid = String(pd.memberId || '');
+    if (memberUid) {
+      const userRef = dbAdmin.collection('users').doc(memberUid);
+      const [rcpA, rcpB, rcpC, userDoc] = await Promise.all([
+        userRef.collection('receipts').doc(getRazorpayReceiptDocumentId(paymentId)).get(),
+        userRef.collection('receipts').where('paymentId', '==', paymentId).get(),
+        userRef.collection('receipts').where('transactionId', '==', paymentId).get(),
+        userRef.get()
+      ]);
+      const refs = new Map<string, any>();
+      if (rcpA.exists) refs.set(rcpA.ref.path, rcpA.ref);
+      [...rcpB.docs, ...rcpC.docs].forEach(d => refs.set(d.ref.path, d.ref));
+      for (const r of refs.values()) await r.set({ status: 'Refunded', paymentStatus: 'REFUNDED', refunded: true, refundedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      if (userDoc.exists) {
+        const u: any = userDoc.data() || {};
+        if ([u.paymentId, u.transactionId, u.renewalTransactionId].includes(paymentId)) {
+          const others = await dbAdmin.collection('payments').where('memberId', '==', memberUid).where('status', '==', 'SUCCESS').get();
+          const alt = others.docs.map(d => ({ id: d.id, ...(d.data() as any) })).filter(x => x.id !== paymentId)
+            .sort((a, b) => String(b.paymentTime || '').localeCompare(String(a.paymentTime || '')))[0];
+          if (alt) {
+            const altReceipt = `RCP-${alt.paymentType === 'registration' ? 'REG' : 'REN'}-${String(alt.id).slice(-8).toUpperCase()}`;
+            await userRef.set({ paymentId: alt.id, transactionId: alt.id, ...(alt.paymentType === 'renewal' ? { renewalTransactionId: alt.id } : {}), receiptNumber: altReceipt, refundedPaymentId: paymentId }, { merge: true });
+          } else {
+            await userRef.set({ refundedPaymentId: paymentId }, { merge: true });
+          }
+        }
+      }
+    }
+    await dbAdmin.collection('claimAuditLog').add({
+      action: 'payment_refunded_auto', paymentId, memberUid, amount: Number(p.amount || 0) / 100,
+      by, at: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return true;
+  };
+
   app.get(["/api/admin/helpdesk-payments", "/admin/helpdesk-payments"], async (req, res) => {
     try {
       if (!dbAdmin) return res.status(503).json({ error: "HCRS server database connection is unavailable." });
@@ -4065,9 +4120,12 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
         for (const p of items) {
           const notes = p?.notes || {};
           if (clean(p?.contact) !== mobile && clean(notes.mobile) !== mobile) continue;
+          const refunded = isFullyRefunded(p);
+          if (refunded) { try { await markRazorpayRefund(p, `helpdesk:${who.uid || 'main'}`); } catch (e: any) { console.warn('[Help Desk] refund mark notice:', e?.message || e); } }
           const payDoc = await dbAdmin.collection('payments').doc(String(p.id)).get();
           const pd: any = payDoc.exists ? payDoc.data() || {} : {};
           rows.push({
+            refunded, amountRefunded: Number(p.amount_refunded || 0) / 100,
             paymentId: p.id || '', orderId: p.order_id || '', amount: Number(p.amount || 0) / 100,
             status: p.status || '', method: p.method || '',
             createdAt: p.created_at ? new Date(Number(p.created_at) * 1000).toISOString() : '',
@@ -5299,6 +5357,8 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
   // to the member named in the order notes. Idempotent: safe to call from the webhook and from
   // the member's own browser when the checkout callback never reached the server.
   const applyCapturedRazorpayPayment = async (paymentEntity: any, source: string): Promise<string> => {
+    if (isFullyRefunded(paymentEntity)) { try { await markRazorpayRefund(paymentEntity, source); } catch (_) {} return 'refunded'; }
+    if (dbAdmin && paymentEntity?.id) { const ex = await dbAdmin.collection('payments').doc(String(paymentEntity.id)).get(); if (ex.exists && ex.data()?.status === 'REFUNDED') return 'refunded'; }
           const paymentId = paymentEntity.id;
           const orderId = paymentEntity.order_id;
           const amountPaise = paymentEntity.amount;
@@ -5495,6 +5555,10 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
       const eventData = req.body || {};
       const event = eventData.event;
 
+      if (String(event || '').startsWith('refund.') || event === 'payment.refunded') {
+        const rp = eventData.payload?.payment?.entity;
+        if (rp) { try { await markRazorpayRefund(rp, 'webhook'); } catch (e: any) { console.warn('[Razorpay Webhook] refund mark notice:', e?.message || e); } }
+      }
       if (event === 'payment.captured' || event === 'order.paid') {
         const paymentEntity = eventData.payload?.payment?.entity;
         if (paymentEntity) {
