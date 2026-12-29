@@ -4512,14 +4512,30 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
       const directMember:any=users.find((u:any)=>u.uid===noteMember)||users.find((u:any)=>String(u.membershipId||u.memberId||'')===noteMember);
       const mobileMembers=users.filter((u:any)=>noteMobile&&clean(u.mobile)===noteMobile);
       const mobileMember:any=mobileMembers.find(isGenuineMember)||mobileMembers[0];
-      const member:any=isGenuineMember(directMember)?directMember:(isGenuineMember(mobileMember)?mobileMember:(directMember||mobileMember));
+      let member:any=isGenuineMember(directMember)?directMember:(isGenuineMember(mobileMember)?mobileMember:(directMember||mobileMember));
       if(!member) return res.status(409).json({error:"Member could not be safely resolved from Razorpay order notes; manual review required"});
+      // Duplicate records on one mobile: always apply the payment to the KEEP record
+      // (mobile login + most receipts/payments/forms), never to an empty extra copy.
+      let keepNote='';
+      try {
+        const memberMobile=clean(member.mobile||member.phone||noteMobile);
+        if(/^\d{10}$/.test(memberMobile)){
+          const ev:any=await helpdeskEvaluate(memberMobile);
+          if(ev.records?.length>1){
+            if(!ev.keepUid) return res.status(409).json({error:"This mobile has duplicate records and the record to keep is not clear (manual review / merge needed). Check the Help Desk records first."});
+            if(ev.keepUid!==member.uid){
+              const keepUser=users.find((u:any)=>u.uid===ev.keepUid);
+              if(keepUser){ keepNote=`Payment moved from duplicate ${member.membershipId||member.uid} to KEEP record`; member=keepUser; }
+            }
+          }
+        }
+      } catch(keepErr:any){ console.warn('[Payment Recovery] KEEP resolution notice:', keepErr?.message||keepErr); }
 
       const payRef=dbAdmin.collection('payments').doc(paymentId);
       const existing=await payRef.get();
       const existingData:any=existing.exists?existing.data()||{}:{};
       const expiry=member.expiryDate?.toDate?member.expiryDate.toDate():(member.expiryDate?new Date(member.expiryDate):null);
-      const details={paymentId,orderId:payment.order_id,amount:amountINR,paymentType,method:payment.method||'',captured:true,memberUid:member.uid,membershipId:member.membershipId||member.memberId||'',memberName:member.name||member.fullName||'',mobile:clean(member.mobile),hcrsPaymentRecorded:existing.exists&&existingData.status==='SUCCESS',memberStatus:member.status||'',renewalPending:member.renewalPending===true,expiryDate:expiry instanceof Date&&!Number.isNaN(expiry.getTime())?expiry.toISOString():''};
+      const details={paymentId,orderId:payment.order_id,amount:amountINR,paymentType,method:payment.method||'',captured:true,memberUid:member.uid,membershipId:member.membershipId||member.memberId||'',memberName:member.name||member.fullName||'',mobile:clean(member.mobile),hcrsPaymentRecorded:existing.exists&&existingData.status==='SUCCESS',keepNote,memberStatus:member.status||'',renewalPending:member.renewalPending===true,expiryDate:expiry instanceof Date&&!Number.isNaN(expiry.getTime())?expiry.toISOString():''};
       if(action==='verify') return res.json({success:true,verified:true,readOnly:true,details});
 
       const capturedAtCandidate=payment.created_at?new Date(Number(payment.created_at)*1000):new Date();

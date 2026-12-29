@@ -187,7 +187,9 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard, 
       const ok = window.confirm(
         `ഈ പേയ്മെന്റ് ഈ അംഗത്തിന് ചേർത്ത് Active ആക്കട്ടേ?\n\n` +
         `തുക: ₹${d.amount} (${d.paymentType || ''})\nPayment ID: ${row.paymentId}\n` +
-        `അംഗം: ${d.memberName || '-'} • ${d.membershipId || '-'} • ${d.mobile || '-'}\n\nശരിയാണോ? (Confirm)`
+        `അംഗം: ${d.memberName || '-'} • ${d.membershipId || '-'} • ${d.mobile || '-'}\n` +
+        (d.keepNote ? `(ഡ്യൂപ്ലിക്കേറ്റ് ഉള്ളതിനാൽ KEEP രേഖയിലേക്ക് ചേർക്കുന്നു)\n` : '') +
+        `\nശരിയാണോ? (Confirm)`
       );
       if (!ok) return;
       const r = await authedFetch('/api/admin/payment-recovery', {
@@ -359,7 +361,7 @@ export default function HelpDeskPanel({ members, claims, getStatus, onViewCard, 
                     <p className="font-black text-slate-900">₹{r.amount} <span className="text-xs text-slate-500">{r.paymentType} • {r.createdAt ? fmtDateTime(r.createdAt) : ''}</span></p>
                     <p className="text-[11px] font-mono text-slate-500 break-all">{r.paymentId}</p>
                     <p className={`text-xs font-black mt-0.5 ${needsRepair ? 'text-rose-700' : captured ? 'text-emerald-700' : 'text-slate-500'}`}>
-                      {needsRepair ? '🔴 പണം വന്നു, പക്ഷേ HCRS-ൽ ചേർന്നിട്ടില്ല' : captured ? '🟢 ശരിയായി ചേർന്നു' : `Razorpay status: ${r.status}`}
+                      {needsRepair ? (String(r.paymentType || '').toLowerCase() === 'renewal' || Number(r.amount) === 100 ? '🔴 പണം വന്നു, പക്ഷേ Renewal രേഖപ്പെടുത്തിയിട്ടില്ല' : String(r.paymentType || '').toLowerCase() === 'registration' || Number(r.amount) === 200 ? '🔴 പണം വന്നു, പക്ഷേ അംഗത്വം രേഖപ്പെടുത്തിയിട്ടില്ല' : '🔴 പണം വന്നു, പക്ഷേ HCRS രേഖയിൽ ചേർന്നിട്ടില്ല') : captured ? '🟢 ശരിയായി ചേർന്നു' : `Razorpay status: ${r.status}`}
                     </p>
                     {needsRepair && (
                       <button type="button" disabled={busyId === r.paymentId} onClick={() => repair(r)} className="mt-2 text-xs font-black bg-rose-600 text-white rounded-lg px-3 py-1.5 disabled:opacity-60">
