@@ -7,6 +7,7 @@ import ClaimVerifyDialog from './ClaimVerifyDialog';
 import RecordsAuditPanel from './RecordsAuditPanel';
 import ExtraLoginsPanel from './ExtraLoginsPanel';
 import ClaimMobileConflictsPanel from './ClaimMobileConflictsPanel';
+import ClaimDuplicatesPanel from './ClaimDuplicatesPanel';
 import ClaimGeoIssuesPanel from './ClaimGeoIssuesPanel';
 import HelpDeskPanel from './HelpDeskPanel';
 import { familyOrder, relationLabelOf } from '../lib/familySlots';
@@ -1345,7 +1346,7 @@ export default function AdminDashboard({
       }
       
       const snap = await getDocs(collection(db, 'claims'));
-      const data = snap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
+      const data = snap.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })).filter((c: any) => !(c.deletedAt || String(c.status || '').toLowerCase() === 'deleted'));
       data.sort((a: any, b: any) => {
         const timeA = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
         const timeB = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
@@ -1382,7 +1383,7 @@ export default function AdminDashboard({
     if (user.uid !== 'offline_admin') {
       const q = query(collection(db, 'claims'));
       const unsubscribe = onSnapshot(q, (snapshot: any) => {
-        const data = snapshot.docs.map((doc: any) => ({ id: doc.id, ...doc.data() }));
+        const data = snapshot.docs.map((doc: any) => ({ id: doc.id, ...doc.data() })).filter((c: any) => !(c.deletedAt || String(c.status || '').toLowerCase() === 'deleted'));
         data.sort((a: any, b: any) => {
           const timeA = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
           const timeB = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
@@ -5038,7 +5039,7 @@ export default function AdminDashboard({
 
             {activeTab === 'district_quota' && <DistrictAdminLinks />}
             {activeTab === 'claim_verify' && <><ClaimDiagnose /><ClaimVerifierAccounts /><ClaimVerificationPanel officerName="HCRS Admin" /></>}
-            {activeTab === 'records_audit' && <><ExtraLoginsPanel /><ClaimMobileConflictsPanel /><ClaimGeoIssuesPanel /><RecordsAuditPanel members={members} adminEmails={[...MAIN_ADMINS, ...SECOND_ADMINS]} getStatus={getEffectiveMemberStatus} /></>}
+            {activeTab === 'records_audit' && <><ClaimDuplicatesPanel /><ExtraLoginsPanel /><ClaimMobileConflictsPanel /><ClaimGeoIssuesPanel /><RecordsAuditPanel members={members} adminEmails={[...MAIN_ADMINS, ...SECOND_ADMINS]} getStatus={getEffectiveMemberStatus} /></>}
             {activeTab === 'district_quota' && (
               <DistrictQuotaManager
                 districtQuotas={districtQuotas}

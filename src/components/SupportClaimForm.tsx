@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { fmtDate, fmtId, fmtNum, validJoiningDate } from '../lib/format';
 import { DistrictSelect, ConstituencySelect } from './GeoSelect';
 import { normalizeDistrict, normalizeConstituency, constituenciesFor, districtLabel } from '../lib/geo';
-import { type ChildSlot, CHILD_SLOTS, isChildRelation, childGenderKnown, childRelOf, childSlotNo, childSlotKey, childSlotFormNo, childSlotMl, childSlotEn } from '../lib/familySlots';
+import { type ChildSlot, CHILD_SLOTS, isChildRelation, childGenderKnown, childRelOf, childSlotNo, childSlotKey, childSlotFormNo, childSlotMl, childSlotEn , collapseDuplicateClaims } from '../lib/familySlots';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
 import { CONSENT_TEXT_VERSION, CONSENT_TICKS, HEALTH_CONSENT, NEW_CONSENT_TICK_IDS, latestConsent, hasV51Consent, normMobile10, claimHighrichIdsText } from '../lib/claimV5';
 import { motion, AnimatePresence } from 'motion/react';
@@ -1727,7 +1727,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
       } catch { /* server overlay is best-effort */ }
 
       if (docsList.length > 0) {
-        setSubmittedClaims(docsList);
+        setSubmittedClaims(collapseDuplicateClaims(docsList));
         
         const hasSelfDb = docsList.some(c => c.relation === 'Self');
         const hasParentDb = docsList.some(c => ['Mother', 'Father'].includes(c.relation));
@@ -2279,7 +2279,21 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     }
   };
 
+  // Submit lock: a second tap while the first save is still running (e.g. during the mobile
+  // check on a slow network) used to create extra copies of the same form. Only one save runs at a time.
+  const submitLockRef = useRef(false);
   const handleSubmit = async (targetSlot?: 'Self' | 'Spouse' | 'Parent' | 'Child' | 'All') => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setLoading(true);
+    try {
+      await handleSubmitInner(targetSlot);
+    } finally {
+      submitLockRef.current = false;
+      setLoading(false);
+    }
+  };
+  const handleSubmitInner = async (targetSlot?: 'Self' | 'Spouse' | 'Parent' | 'Child' | 'All') => {
     // v5 consent record (stored on the claim; earlier entries kept in consentHistory)
     // v5.1: each tick is stored with its time and the consent text version; old entries in consentHistory are never rewritten.
     const filledByOf = (k: PersonKey) => {

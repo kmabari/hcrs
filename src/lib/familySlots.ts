@@ -46,3 +46,41 @@ export function familyOrder(c: any): number {
   if (isChildRelation(r)) return 2 + childSlotFormNo(childSlotOf(c)) - 3;
   return 9;
 }
+
+
+/**
+ * A form submitted more than once (e.g. Submit tapped again while the first save was
+ * still running) leaves extra identical copies. Show ONE form per family slot: Self,
+ * Spouse, Mother, Father, Son/Daughter slot 1 and 2. Deleted forms are never shown.
+ * Keeps the company-verified copy, else the most recently updated one. Display only:
+ * nothing in the database is changed here.
+ */
+export const claimSlotKey = (c: any): string => {
+  const rel = String(c?.relation || 'Self').trim();
+  const r = rel.toLowerCase();
+  if (r === 'self') return 'self';
+  if (r === 'wife' || r === 'husband' || r === 'spouse') return 'spouse';
+  if (r === 'mother' || r === 'father') return r;
+  if (isChildRelation(rel)) return `child-${childRelOf(c)}-${childSlotNo(c)}`;
+  return `other-${r}-${String(c?.userName || c?.name || '').trim().toLowerCase()}`;
+};
+const claimTime = (c: any) => {
+  const v = c?.updatedAt || c?.submittedAt || c?.createdAt;
+  if (!v) return 0;
+  if (typeof v === 'object' && typeof v.seconds === 'number') return v.seconds * 1000;
+  const t = new Date(v).getTime();
+  return Number.isFinite(t) ? t : 0;
+};
+export const collapseDuplicateClaims = <T = any>(list: T[]): T[] => {
+  const best = new Map<string, any>();
+  const order: string[] = [];
+  (list || []).forEach((c: any) => {
+    if (!c || c.deletedAt || String(c.status || '').toLowerCase() === 'deleted') return;
+    const key = claimSlotKey(c);
+    const cur = best.get(key);
+    if (!cur) { best.set(key, c); order.push(key); return; }
+    const score = (x: any) => (x?.companyVerification ? 1e15 : 0) + claimTime(x);
+    if (score(c) > score(cur)) best.set(key, c);
+  });
+  return order.map(k => best.get(k));
+};

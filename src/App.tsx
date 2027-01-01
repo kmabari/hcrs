@@ -1,5 +1,5 @@
 import { isMainAdminAccount, getDistrictAdminDistrict } from './lib/adminAccess';
-import { MAX_FORMS, isChildRelation, relationLabelOf, familyOrder, childSlotFormNo, childSlotOf } from './lib/familySlots';
+import { MAX_FORMS, isChildRelation, relationLabelOf, familyOrder, childSlotFormNo, childSlotOf , collapseDuplicateClaims } from './lib/familySlots';
 import { authenticatedFetch } from './lib/authenticatedFetch';
 import { useState, useEffect, useCallback, lazy, Suspense, useRef } from 'react';
 import LandingPage from './components/LandingPage';
@@ -662,7 +662,8 @@ export default function App() {
       const mobileMatch = !!cleanMobile && ownerMobile === cleanMobile;
       return uidMatch || offlineUidMatch || membershipMatch || mobileMatch;
     };
-    const filterOwnedClaims = (claims: any[]) => claims.filter(claimBelongsToCurrentUser);
+    // One form per family slot; deleted / double-submitted copies are not shown or counted.
+    const filterOwnedClaims = (claims: any[]) => collapseDuplicateClaims(claims.filter(claimBelongsToCurrentUser));
 
     // Fast initial check with getDocs for quick load
     async function checkClaimSubmission() {
@@ -816,7 +817,7 @@ export default function App() {
               snap.docs.forEach(docSnap => {
                 map.set(docSnap.id, { id: docSnap.id, ...docSnap.data() });
               });
-              const list = Array.from(map.values());
+              const list = filterOwnedClaims(Array.from(map.values()));
               setSubmittedClaimsCount(list.length);
               setHasSubmittedClaim(list.length > 0);
               return list;
@@ -4877,8 +4878,9 @@ export default function App() {
                 }} 
                 onSubmitSuccess={(claims) => {
                   if (claims && Array.isArray(claims) && claims.length > 0) {
-                    setUserSubmittedClaims(claims);
-                    setSubmittedClaimsCount(claims.length);
+                    const shown = collapseDuplicateClaims(claims);
+                    setUserSubmittedClaims(shown);
+                    setSubmittedClaimsCount(shown.length);
                     setHasSubmittedClaim(true);
                   }
                   setClaimRefreshTrigger(prev => prev + 1);

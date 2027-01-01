@@ -2675,6 +2675,106 @@ A: ബാധിത കുടുംബങ്ങളെ പിന്തുണയ്
     }
   });
 
+  // Admin (main admin only): statement forms saved more than once for the same family slot (e.g. Submit tapped
+  // again while the first save was running). GET lists the groups; POST archives the extra copies. Nothing is
+  // hard-deleted: extras get status 'deleted' + deletedReason 'duplicate_submission' + duplicateOf, and every change
+  // is written to claimAuditLog. Company-verified copies are never archived.
+  const dupLast10 = (v: any) => String(v ?? '').replace(/\D/g, '').slice(-10);
+  const dupSlotKey = (c: any) => {
+    const rel = String(c?.relation || 'Self').trim(); const r = rel.toLowerCase();
+    if (r === 'self') return 'self';
+    if (['wife', 'husband', 'spouse'].includes(r)) return 'spouse';
+    if (r === 'mother' || r === 'father') return r;
+    if (['son', 'daughter', 'child', 'മകൻ', 'മകൾ', 'മക്കൾ', 'മകൻ/മകൾ'].includes(r)) {
+      const g = (rel === 'Daughter' || rel === 'മകൾ' || /^(f|female)$/i.test(String(c?.gender || ''))) ? 'Daughter' : 'Son';
+      return `child-${g}-${Number(c?.childSlot) === 2 ? 2 : 1}`;
+    }
+    return `other-${r}-${String(c?.userName || c?.name || '').trim().toLowerCase()}`;
+  };
+  const dupTime = (c: any) => { const v = c?.updatedAt || c?.submittedAt || c?.createdAt; if (!v) return 0; if (typeof v === 'object' && typeof v.seconds === 'number') return v.seconds * 1000; if (typeof v?.toDate === 'function') return v.toDate().getTime(); const t = new Date(v).getTime(); return Number.isFinite(t) ? t : 0; };
+  const findClaimDuplicateGroups = async () => {
+    const snap = await dbAdmin.collection('claims').get();
+    const groups = new Map<string, any[]>();
+    snap.docs.forEach((d: any) => {
+      const x: any = d.data() || {};
+      if (x.deletedAt || String(x.status || '').toLowerCase() === 'deleted' || x.recordType === 'janamail_submission') return;
+      const owner = x.uid ? `u:${x.uid}` : (dupLast10(x.userMobile) ? `m:${dupLast10(x.userMobile)}` : '');
+      if (!owner) return;
+      const key = `${owner}|${dupSlotKey(x)}`;
+      (groups.get(key) || groups.set(key, []).get(key)!).push({
+        id: d.id, relation: x.relation || 'Self', childSlot: x.childSlot || null,
+        name: x.userName || x.name || '', ownerName: x.mainMemberName || '', mobile: dupLast10(x.userMobile),
+        individualMobile: dupLast10(x.individualMobile || x.memberMobile || ''),
+        district: x.userDistrict || x.district || '', token: x.tokenNo || x.serialNo || '',
+        totalPaid: Number(x.totalPaid) || 0, totalReceived: Number(x.totalReceived) || 0, totalPending: Number(x.totalPending) || 0,
+        verified: !!x.companyVerification, time: dupTime(x)
+      });
+    });
+    const out: any[] = [];
+    groups.forEach((forms, key) => {
+      if (forms.length < 2) return;
+      forms.sort((a, b) => (Number(b.verified) - Number(a.verified)) || (b.time - a.time));
+      const keep = forms[0];
+      const same = (f: any) => f.totalPaid === keep.totalPaid && f.totalReceived === keep.totalReceived && String(f.name).trim().toLowerCase() === String(keep.name).trim().toLowerCase();
+      out.push({ key, keepId: keep.id, identical: forms.every(same), forms: forms.map(f => ({ ...f, timeIso: f.time ? new Date(f.time).toISOString() : '' })) });
+    });
+    out.sort((a, b) => Number(b.identical) - Number(a.identical));
+    return out;
+  };
+  app.get(["/api/admin/claim-duplicates", "/admin/claim-duplicates"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: 'Database unavailable' });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: 'Main admin access is required' });
+      const groups = await findClaimDuplicateGroups();
+      const extraForms = groups.reduce((n, g) => n + g.forms.length - 1, 0);
+      return res.json({ success: true, groups: groups.length, extraForms, identicalGroups: groups.filter(g => g.identical).length, list: groups.slice(0, 1000) });
+    } catch (err: any) {
+      return res.status(500).json({ error: String(err?.message || 'scan failed').slice(0, 200) });
+    }
+  });
+  app.post(["/api/admin/claim-duplicates-archive", "/admin/claim-duplicates-archive"], async (req, res) => {
+    try {
+      if (!dbAdmin) return res.status(503).json({ error: 'Database unavailable' });
+      const who = await getRequestIdentity(req);
+      if (!who || !who.isMain) return res.status(403).json({ error: 'Main admin access is required' });
+      const mode = String(req.body?.mode || '');
+      const onlyKey = String(req.body?.key || '');
+      const keepOverride = String(req.body?.keepId || '');
+      const groups = await findClaimDuplicateGroups();
+      let targets = groups;
+      if (mode === 'group') targets = groups.filter(g => g.key === onlyKey);
+      else if (mode === 'all_identical') targets = groups.filter(g => g.identical);
+      else return res.status(400).json({ error: 'Invalid mode' });
+      if (!targets.length) return res.status(404).json({ error: 'Nothing to archive (list may have changed – scan again)' });
+      let archived = 0; const skipped: string[] = [];
+      let batch = dbAdmin.batch(); let ops = 0;
+      const nowIso = new Date().toISOString();
+      for (const g of targets) {
+        const keepId = (mode === 'group' && keepOverride && g.forms.some((f: any) => f.id === keepOverride)) ? keepOverride : g.keepId;
+        for (const f of g.forms) {
+          if (f.id === keepId) continue;
+          if (f.verified) { skipped.push(f.id); continue; }
+          batch.update(dbAdmin.collection('claims').doc(f.id), {
+            status: 'deleted', deletedAt: nowIso, deletedReason: 'duplicate_submission', duplicateOf: keepId,
+            deletedBy: who.email || who.uid, updatedAt: nowIso
+          });
+          batch.set(dbAdmin.collection('claimAuditLog').doc(), {
+            action: 'claim_duplicate_archived', claimId: f.id, keptClaimId: keepId, relation: f.relation,
+            oldValue: { totalPaid: f.totalPaid, totalReceived: f.totalReceived, totalPending: f.totalPending, name: f.name },
+            adminUid: who.uid, adminEmail: who.email || '', at: admin.firestore.FieldValue.serverTimestamp(), atIso: nowIso
+          });
+          ops += 2; archived++;
+          if (ops >= 400) { await batch.commit(); batch = dbAdmin.batch(); ops = 0; }
+        }
+      }
+      if (ops) await batch.commit();
+      return res.json({ success: true, archived, skippedVerified: skipped.length });
+    } catch (err: any) {
+      return res.status(500).json({ error: String(err?.message || 'archive failed').slice(0, 200) });
+    }
+  });
+
   // Admin (main admin only – /api/admin/* is guarded by createMainAdminGuard): correct the OWN mobile of a family
   // member's statement form, for the "same mobile on more than one form" list. Nothing is deleted. Every change is
   // written to the append-only claimAuditLog collection (old value, new value, admin uid, time).
