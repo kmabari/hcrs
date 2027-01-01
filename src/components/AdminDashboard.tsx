@@ -127,7 +127,7 @@ import { onSnapshot, collection, query, where, orderBy, serverTimestamp, doc, de
 import { auth, db, storage } from '@/lib/firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { compressImage } from '@/src/lib/imageUtils';
-import { buildRegistrationReceipt, buildProfileRenewalReceipt, printA4Receipts, downloadReceiptsPdf } from '@/src/lib/receiptUtils';
+import { buildRegistrationReceipt, buildProfileRenewalReceipt, printA4Receipts, downloadReceiptsPdfFast } from '@/src/lib/receiptUtils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -2509,26 +2509,39 @@ export default function AdminDashboard({
 
   // TOTAL RECEIPTS PDF for auditors: registration receipt of every member (+ the renewal
   // receipt recorded on the member profile), 2 per A4 page, split into 100-page PDF files.
-  const downloadTotalReceiptsPdf = async (membersToExport: UserProfile[], label: string) => {
-    if (isReceiptsPdfRunning) return;
-    if (membersToExport.length === 0) {
-      toast.error('ഡൗൺലോഡ് ചെയ്യാനുള്ള അംഗങ്ങൾ ഇല്ല.');
-      return;
-    }
+  const buildReceiptEntries = (membersToExport: UserProfile[]) => {
     const entries: Array<{ member: UserProfile; receipt: any }> = [];
     membersToExport.filter(m => m.role !== 'operator' && m.role !== 'admin' && m.membership_type !== 'DISTRICT_ADMIN').forEach(member => {
       entries.push({ member, receipt: buildRegistrationReceipt(member) });
       const renewal = buildProfileRenewalReceipt(member);
       if (renewal) entries.push({ member, receipt: renewal });
     });
+    return entries;
+  };
+
+  // Fast text-drawn PDF: one file for the given members (a district, or the filtered list).
+  const downloadTotalReceiptsPdf = async (membersToExport: UserProfile[], label: string, doneKey?: string) => {
+    if (isReceiptsPdfRunning) return;
+    const entries = buildReceiptEntries(membersToExport);
+    if (entries.length === 0) {
+      toast.error('ഡൗൺലോഡ് ചെയ്യാനുള്ള രസീതുകൾ ഇല്ല.');
+      return;
+    }
     setIsReceiptsPdfRunning(true);
-    const toastId = toast.loading(`രസീത് PDF തയ്യാറാക്കുന്നു... 0/${entries.length} — ദയവായി ഈ പേജ് അടയ്ക്കരുത്.`);
+    const toastId = toast.loading(`രസീത് PDF തയ്യാറാക്കുന്നു... 0/${entries.length}`);
     try {
-      const result = await downloadReceiptsPdf(entries, {
-        fileLabel: label,
-        onProgress: (done, total) => toast.loading(`രസീത് PDF തയ്യാറാക്കുന്നു... ${done}/${total} — ദയവായി ഈ പേജ് അടയ്ക്കരുത്.`, { id: toastId })
+      const date = new Date().toISOString().slice(0, 10);
+      const result = await downloadReceiptsPdfFast(entries, {
+        fileName: `${label}_${entries.length}_receipts_${date}.pdf`,
+        heading: label.replace(/_/g, ' '),
+        onProgress: (done, total) => toast.loading(`രസീത് PDF തയ്യാറാക്കുന്നു... ${done}/${total}`, { id: toastId })
       });
-      toast.success(`${result.receipts} രസീതുകൾ ${result.files} PDF ഫയലായി ഡൗൺലോഡ് ചെയ്തു.`, { id: toastId, duration: 8000 });
+      toast.success(`${result.receipts} രസീതുകൾ (${result.pages} പേജ്) ഒരു PDF ആയി ഡൗൺലോഡ് ചെയ്തു.`, { id: toastId, duration: 8000 });
+      if (doneKey) setReceiptDistrictsDone(prev => {
+        const next = { ...prev, [doneKey]: date };
+        try { localStorage.setItem('hcrs_receipt_pdf_done', JSON.stringify(next)); } catch { /* ignore */ }
+        return next;
+      });
     } catch (error: any) {
       console.error('Receipts PDF failed:', error);
       toast.error('രസീത് PDF ഡൗൺലോഡ് പരാജയപ്പെട്ടു: ' + (error?.message || 'Error'), { id: toastId });
@@ -2536,6 +2549,23 @@ export default function AdminDashboard({
       setIsReceiptsPdfRunning(false);
     }
   };
+
+  const [receiptDistrictsDone, setReceiptDistrictsDone] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem('hcrs_receipt_pdf_done') || '{}') || {}; } catch { return {}; }
+  });
+  const [showReceiptDistricts, setShowReceiptDistricts] = useState(false);
+  const receiptDistrictGroups = useMemo(() => {
+    const groups = DISTRICTS.map(d => ({ code: d.code, name: d.name, members: [] as UserProfile[] }));
+    const other: UserProfile[] = [];
+    actualMembers.forEach(m => {
+      const g = groups.find(gr => isDistrictMatch(m.district, gr.code));
+      if (g) g.members.push(m); else other.push(m);
+    });
+    const sortKey = (m: UserProfile) => Number((m as any).serialNo) || 0;
+    groups.forEach(g => g.members.sort((a, b) => sortKey(a) - sortKey(b)));
+    if (other.length) groups.push({ code: 'OTHER', name: 'District not set', members: other });
+    return groups.filter(g => g.members.length > 0);
+  }, [actualMembers]);
 
   const [isBulkClaimsPdfRunning, setIsBulkClaimsPdfRunning] = useState(false);
   // 'all' or a district code: bulk claim PDFs can be limited to ONE district.
@@ -3898,15 +3928,40 @@ export default function AdminDashboard({
                         Receipts PDF Filtered ({filteredMembers.length})
                       </Button>
                       <Button
-                        onClick={() => downloadTotalReceiptsPdf(actualMembers, 'HCRS_Total_Receipts')}
-                        disabled={isReceiptsPdfRunning || actualMembers.length === 0}
+                        onClick={() => setShowReceiptDistricts(v => !v)}
                         size="sm"
                         className="h-10 rounded-xl font-bold text-xs w-full sm:w-auto flex-1 sm:flex-none !bg-emerald-700 hover:!bg-emerald-800 !text-white"
-                        title="എല്ലാ അംഗങ്ങളുടെയും രസീതുകൾ PDF ആയി ഡൗൺലോഡ് ചെയ്യുക (ഓഡിറ്റർമാർക്ക്)"
+                        title="ഓരോ ജില്ലയുടെയും രസീതുകൾ ഓരോ PDF ആയി"
                       >
-                        {isReceiptsPdfRunning ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Download className="w-4 h-4 mr-1" />}
-                        Total Receipts PDF ({actualMembers.length})
+                        <Download className="w-4 h-4 mr-1" />
+                        ജില്ല തിരിച്ച് രസീത് PDF ({actualMembers.length})
                       </Button>
+                      {showReceiptDistricts && (
+                        <div className="w-full basis-full rounded-xl border border-emerald-200 bg-emerald-50/60 p-2 space-y-1.5">
+                          <p className="text-[11px] font-bold text-emerald-900 px-1">ഓരോ ജില്ലയ്ക്കും ഒരു PDF (A4-ൽ 2 രസീത് വീതം, Serial No ക്രമത്തിൽ). ഡൗൺലോഡ് ചെയ്തവയ്ക്ക് ✅ വരും.</p>
+                          {receiptDistrictGroups.map(g => {
+                            const count = buildReceiptEntries(g.members).length;
+                            const done = receiptDistrictsDone[g.code];
+                            return (
+                              <div key={g.code} className="flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5">
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-black text-slate-900 truncate">{done ? '✅ ' : ''}{g.name}</p>
+                                  <p className="text-[10px] font-bold text-slate-500">{g.members.length} അംഗങ്ങൾ • {count} രസീത്{done ? ` • ഡൗൺലോഡ്: ${done}` : ''}</p>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  disabled={isReceiptsPdfRunning}
+                                  onClick={() => downloadTotalReceiptsPdf(g.members, `HCRS_Receipts_${g.name.replace(/\s+/g, '_')}`, g.code)}
+                                  className="h-8 rounded-lg text-[11px] font-bold !bg-emerald-600 hover:!bg-emerald-700 !text-white"
+                                >
+                                  {isReceiptsPdfRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 mr-1" />}
+                                  PDF
+                                </Button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </Card>
