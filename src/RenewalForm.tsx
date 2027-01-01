@@ -449,10 +449,6 @@ export default function RenewalForm({ onBack, onSuccess, initialMobile }: Renewa
 
                 return (
                   <div className="space-y-4">
-                    <div className="mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-left">
-                      <p className="text-xs sm:text-sm font-black text-amber-950 leading-relaxed">ഇത് ഭരണസമിതി തീരുമാനപ്രകാരമുള്ള ജില്ലാ അഡ്ഹോക്ക് അംഗത്വമാണ്. സൊസൈറ്റിയുടെ പൊതുയോഗത്തിലും ഭരണസമിതി തിരഞ്ഞെടുപ്പിലും വോട്ടവകാശം നൽകുന്നതല്ല.</p>
-                      <p className="text-[11px] font-bold text-amber-900 mt-1">(This is a District Ad Hoc Membership as decided by the Governing Body. It does not carry voting rights in the General Body or in Governing Body elections.)</p>
-                    </div>
                     <div className="flex justify-between items-center px-4 py-3 bg-slate-50 rounded-2xl border-2 border-slate-200">
                       <span className="text-xs font-black text-slate-700 uppercase tracking-wider">{t('renewal_fee_label', 'Renewal Fee')}</span>
                       <span className="text-2xl font-black text-[#1a2b5c]">₹{renewalFee}</span>
@@ -543,6 +539,7 @@ export default function RenewalForm({ onBack, onSuccess, initialMobile }: Renewa
                     <ShieldCheck className="w-5 h-5" />
                     <span>{isProcessingRazorpay ? 'Processing Renewal...' : `Pay ₹${renewalFee} via Razorpay (₹${renewalFee} അടയ്ക്കുക)`}</span>
                   </Button>
+                  <p className="text-[11px] text-slate-400 font-bold text-center">ജില്ലാ അഡ്ഹോക്ക് അംഗത്വ നിബന്ധനകൾക്ക് വിധേയം (Subject to HCRS District Ad Hoc Membership terms)</p>
                 </div>
               )}
 

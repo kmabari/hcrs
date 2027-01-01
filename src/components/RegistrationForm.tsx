@@ -543,10 +543,6 @@ export default function RegistrationForm({
           </CardHeader>
 
           <CardContent className="p-4 sm:p-7 md:p-9">
-                    <div className="mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-left">
-                      <p className="text-xs sm:text-sm font-black text-amber-950 leading-relaxed">ഇത് ഭരണസമിതി തീരുമാനപ്രകാരമുള്ള ജില്ലാ അഡ്ഹോക്ക് അംഗത്വമാണ്. സൊസൈറ്റിയുടെ പൊതുയോഗത്തിലും ഭരണസമിതി തിരഞ്ഞെടുപ്പിലും വോട്ടവകാശം നൽകുന്നതല്ല.</p>
-                      <p className="text-[11px] font-bold text-amber-900 mt-1">(This is a District Ad Hoc Membership as decided by the Governing Body. It does not carry voting rights in the General Body or in Governing Body elections.)</p>
-                    </div>
             {step === 'details' ? (
               <Form {...form}>
                 <form onSubmit={handleNextStep} className="space-y-6 sm:space-y-7">
@@ -989,10 +985,10 @@ export default function RegistrationForm({
                     />
                     <div className="flex-1 min-w-0 space-y-1">
                       <p className={`text-xs sm:text-sm font-black leading-relaxed ${agreeAdhoc ? 'text-slate-950' : 'text-slate-900'}`}>
-                        ഞാൻ HCRS (ഹൈറിച്ച് കമ്മ്യൂണിറ്റി റിവൈവൽ സൊസൈറ്റി) ഭരണഘടനാ തത്വങ്ങളും അഡ്ഹോക്ക് മെമ്പർഷിപ്പ് നിബന്ധനകളും വായിച്ചു മനസ്സിലാക്കി പൂർണ്ണമായും അംഗീകരിക്കുന്നു. *
+                        ഞാൻ HCRS (ഹൈറിച്ച് കമ്മ്യൂണിറ്റി റിവൈവൽ സൊസൈറ്റി) ഭരണഘടനാ തത്വങ്ങളും അഡ്ഹോക്ക് മെമ്പർഷിപ്പ് നിബന്ധനകളും വായിച്ചു മനസ്സിലാക്കി പൂർണ്ണമായും അംഗീകരിക്കുന്നു. ഇത് ഭരണസമിതി തീരുമാനപ്രകാരമുള്ള ജില്ലാ അഡ്ഹോക്ക് അംഗത്വമാണെന്നും, പൊതുയോഗത്തിലെയും ഭരണസമിതി തിരഞ്ഞെടുപ്പിലെയും വോട്ടവകാശം രജിസ്റ്റർ ചെയ്ത ബൈലോ പ്രകാരം സൊസൈറ്റിയുടെ അംഗത്വ രജിസ്റ്ററിലുള്ള അംഗങ്ങൾക്ക് മാത്രമാണെന്നും മനസ്സിലാക്കുന്നു. *
                       </p>
                       <p className="text-[11px] text-slate-600 font-bold">
-                        (I agree to abide by the Society Rules, Regulations and Terms & Conditions of HCRS Adhoc Membership)
+                        (I agree to abide by the Society Rules, Regulations and Terms & Conditions of HCRS District Ad Hoc Membership, granted by decision of the Governing Body. I understand that voting rights in the General Body and Governing Body elections are limited to members in the Society's membership register, as per the registered bylaw.)
                       </p>
                     </div>
                   </div>
