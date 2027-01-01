@@ -1,16 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { collection, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { UserProfile, PaymentReceipt } from '../types';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Receipt, Printer, Download, Eye, X, ShieldCheck, FileDown, Image as ImageIcon } from 'lucide-react';
-import { FALLBACK_LOGO_URL, HCRS_OFFICIAL_DETAILS } from '../constants';
-import html2canvas from 'html2canvas';
-import { html2canvasOklchOnClone, imageUrlToDataUrl, triggerFileDownload } from '../lib/imageUtils';
-import { jsPDF } from 'jspdf';
 import { toast } from 'sonner';
-import { buildRegistrationReceipt, buildProfileRenewalReceipt, getReceiptMembershipCategory, displayReceiptLabel, receiptPurposeDetailEn, receiptPurposeDetailMl, receiptTitleFor } from '../lib/receiptUtils';
+import { buildRegistrationReceipt, buildProfileRenewalReceipt, displayReceiptLabel, buildReceiptCardHtml, RECEIPT_CARD_CSS, makeReceiptQr, printA4Receipts, downloadSingleReceipt } from '../lib/receiptUtils';
 import { getReceiptPaymentKey } from '../lib/paymentReceiptInvariants';
 
 interface PaymentReceiptsProps {
@@ -19,10 +15,42 @@ interface PaymentReceiptsProps {
   variant?: 'default' | 'compact';
 }
 
+// Shows the fixed-size (198 mm) receipt scaled down to fit the modal width.
+function ScaledReceipt({ html }: { html: string }) {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const [height, setHeight] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const fit = () => {
+      const outer = outerRef.current, inner = innerRef.current;
+      if (!outer || !inner) return;
+      const s = Math.min(1, outer.clientWidth / inner.scrollWidth);
+      setScale(s);
+      setHeight(inner.scrollHeight * s);
+    };
+    fit();
+    const t = setTimeout(fit, 300);
+    window.addEventListener('resize', fit);
+    return () => { clearTimeout(t); window.removeEventListener('resize', fit); };
+  }, [html]);
+  return (
+    <div ref={outerRef} className="w-full overflow-hidden" style={{ height }}>
+      <div ref={innerRef} style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: 'max-content' }} dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
+  );
+}
+
 export default function PaymentReceipts({ user, variant = 'default' }: PaymentReceiptsProps) {
   const [receipts, setReceipts] = useState<PaymentReceipt[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedReceipt, setSelectedReceipt] = useState<PaymentReceipt | null>(null);
+  const [receiptQr, setReceiptQr] = useState('');
+  useEffect(() => {
+    let alive = true;
+    if (selectedReceipt) makeReceiptQr(user).then(q => { if (alive) setReceiptQr(q); });
+    return () => { alive = false; };
+  }, [selectedReceipt, user.uid]);
 
   const isLifeMember = user.membership_type === 'LIFE_MEMBER' || user.membershipType === 'Life';
 
@@ -182,245 +210,35 @@ export default function PaymentReceipts({ user, variant = 'default' }: PaymentRe
     fetchReceipts();
   }, [user.uid, user.registrationDate, user.serialNo, user.isApproved, user.renewalPending, isLifeMember]);
 
-  const convertNumberToWords = (num: number) => {
-    const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-    const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-    
-    if (num === 0) return 'Zero';
-    if (num < 20) return a[num];
-    if (num < 100) return b[Math.floor(num / 10)] + (num % 10 !== 0 ? ' ' + a[num % 10] : '');
-    if (num < 1000) return a[Math.floor(num / 100)] + 'Hundred ' + (num % 100 !== 0 ? 'and ' + convertNumberToWords(num % 100) : '');
-    return num.toString();
-  };
 
   const handlePrint = () => {
-    const printContent = document.getElementById('printable-receipt-card');
-    if (!printContent) return;
-    
-    const originalContent = document.body.innerHTML;
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-      printWindow.document.write(`
-        <html>
-          <head>
-            <title>HCRS Receipt - ${selectedReceipt?.receiptNo}</title>
-            <script src="https://cdn.tailwindcss.com"></script>
-            <style>
-              @media print {
-                body {
-                  padding: 20px;
-                  background: white;
-                }
-              }
-            </style>
-          </head>
-          <body onload="window.print(); window.close();">
-            <div class="max-w-xl mx-auto p-4">
-              ${printContent.innerHTML}
-            </div>
-          </body>
-        </html>
-      `);
-      printWindow.document.close();
-    }
-  };
-
-  const renderReceiptCanvas = async () => {
-    const cardElement = document.getElementById('printable-receipt-card');
-    if (!cardElement) throw new Error('Receipt element not found');
-
-    const images = Array.from(cardElement.querySelectorAll('img')) as HTMLImageElement[];
-    const originalSources = images.map(image => ({ image, src: image.src }));
-
-    try {
-      // Cross-origin logos can taint a mobile canvas. Inline them before capture;
-      // if an external image cannot be inlined, use the bundled official seal.
-      for (const image of images) {
-        if (!image.src || image.src.startsWith('data:')) continue;
-        const dataUrl = await imageUrlToDataUrl(image.src);
-        image.src = dataUrl.startsWith('data:')
-          ? dataUrl
-          : new URL('/hcrs-official-seal.png', window.location.origin).href;
-        try {
-          await image.decode();
-        } catch {
-          // html2canvas will retry the local fallback during rendering.
-        }
-      }
-
-      const mobile = window.matchMedia('(max-width: 768px)').matches;
-      return await html2canvas(cardElement, {
-        scale: mobile ? 2 : 2.5,
-        useCORS: true,
-        allowTaint: false,
-        backgroundColor: '#FFFFFF',
-        logging: false,
-        imageTimeout: 10000,
-        scrollX: 0,
-        scrollY: -window.scrollY,
-        onclone: clonedDoc => {
-          html2canvasOklchOnClone(clonedDoc);
-          const clonedCard = clonedDoc.getElementById('printable-receipt-card');
-          if (clonedCard) {
-            clonedCard.style.contentVisibility = 'visible';
-            clonedCard.style.overflow = 'visible';
-          }
-        }
-      });
-    } finally {
-      originalSources.forEach(({ image, src }) => {
-        image.src = src;
-      });
+    if (!selectedReceipt) return;
+    if (!printA4Receipts([{ member: user, receipt: selectedReceipt }], `HCRS Receipt - ${selectedReceipt.receiptNo}`)) {
+      toast.error('Please allow pop-ups to print the receipt.');
     }
   };
 
   const downloadReceiptImage = async () => {
-    const loadingToast = toast.loading('Generating receipt image download...');
+    if (!selectedReceipt) return;
+    const loadingToast = toast.loading('Generating receipt image...');
     try {
-      await new Promise(resolve => setTimeout(resolve, 150));
-      const canvas = await renderReceiptCanvas();
-      
-      const imageBlob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image conversion failed')), 'image/png');
-      });
-      if (!triggerFileDownload(imageBlob, `Receipt_${selectedReceipt?.receiptNo || 'HCRS'}.png`)) {
-        throw new Error('Browser blocked the image download');
-      }
-      
+      await downloadSingleReceipt(user, selectedReceipt, 'png');
       toast.success('Receipt image downloaded successfully!', { id: loadingToast });
     } catch (error) {
       console.error('Error generating receipt image:', error);
-      toast.error('Could not generate image. Please try Print/Save as PDF.', { id: loadingToast });
+      toast.error('Could not generate image. Please try Print / Save as PDF.', { id: loadingToast });
     }
   };
 
   const downloadReceiptPDF = async () => {
+    if (!selectedReceipt) return;
     const loadingToast = toast.loading('Generating PDF document...');
     try {
-      if (!selectedReceipt) throw new Error('Receipt not selected');
-
-      // Generate a real half-A4 (A5) receipt instead of taking a large mobile
-      // screenshot. This avoids the canvas-memory failures seen on Android while
-      // keeping text and transaction references sharp and selectable.
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5', compress: true });
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const margin = 10;
-      const contentWidth = pageWidth - (margin * 2);
-      const rightColumn = pageWidth / 2 + 4;
-      const valueWidth = contentWidth / 2 - 7;
-
-      const drawField = (label: string, value: unknown, x: number, y: number, width = valueWidth) => {
-        pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(6.5);
-        pdf.setTextColor(100, 116, 139);
-        pdf.text(label.toUpperCase(), x, y);
-        pdf.setFontSize(8.5);
-        pdf.setTextColor(15, 23, 42);
-        const lines = pdf.splitTextToSize(String(value || '-'), width);
-        pdf.text(lines.slice(0, 2), x, y + 4);
-      };
-
-      pdf.setFillColor(248, 250, 252);
-      pdf.roundedRect(5, 5, pageWidth - 10, 200, 5, 5, 'F');
-      pdf.setDrawColor(203, 213, 225);
-      pdf.setLineDashPattern([1.5, 1.5], 0);
-      pdf.roundedRect(7, 7, pageWidth - 14, 196, 5, 5, 'S');
-      pdf.setLineDashPattern([], 0);
-
-      // HCRS blue/gold identity lines keep the compact receipt visually official.
-      pdf.setFillColor(30, 102, 220);
-      pdf.rect(9, 8, contentWidth * 0.72, 1.6, 'F');
-      pdf.setFillColor(201, 162, 39);
-      pdf.rect(9 + (contentWidth * 0.72), 8, contentWidth * 0.28, 1.6, 'F');
-
-      // The organisation logo belongs in the header; the official seal is only
-      // used beside the authorised-signatory block in the footer.
-      const [logoData, sealData] = await Promise.all([
-        imageUrlToDataUrl(FALLBACK_LOGO_URL),
-        imageUrlToDataUrl(new URL('/hcrs-official-seal.png', window.location.origin).href)
-      ]);
-      if (logoData.startsWith('data:')) {
-        const logoSize = 19;
-        pdf.addImage(logoData, 'PNG', (pageWidth - logoSize) / 2, 9, logoSize, logoSize, undefined, 'FAST');
-      }
-
-      pdf.setFont('helvetica', 'bold');
-      pdf.setTextColor(15, 23, 42);
-      pdf.setFontSize(13);
-      pdf.text('HIGHRICH COMMUNITY REVIVAL SOCIETY', pageWidth / 2, 31, { align: 'center' });
-      pdf.setFontSize(6.5);
-      pdf.setTextColor(100, 116, 139);
-      pdf.text(`REG. NO: ${HCRS_OFFICIAL_DETAILS.registrationNumber}  |  ${HCRS_OFFICIAL_DETAILS.website.toUpperCase()}`, pageWidth / 2, 35, { align: 'center' });
-      pdf.text(HCRS_OFFICIAL_DETAILS.addressLine1, pageWidth / 2, 39, { align: 'center' });
-      pdf.text(HCRS_OFFICIAL_DETAILS.addressLine2, pageWidth / 2, 42, { align: 'center' });
-
-      pdf.setFillColor(30, 102, 220);
-      pdf.roundedRect(margin, 46, contentWidth, 13, 4, 4, 'F');
-      pdf.setTextColor(255, 255, 255);
-      pdf.setFontSize(11);
-      pdf.text(receiptTitleFor(user, selectedReceipt), pageWidth / 2, 54, { align: 'center' });
-
-      drawField('Receipt Number', selectedReceipt.receiptNo, margin + 3, 65);
-      drawField('Date of Payment', selectedReceipt.paymentDate, rightColumn, 65);
-      drawField('Received From', user.name, margin + 3, 80);
-      drawField('Membership ID', user.membershipId, rightColumn, 80);
-      drawField('Mobile Number', user.mobile, margin + 3, 95);
-      drawField('District / Assembly', `${user.district || '-'} / ${user.assemblyConstituency || '-'}`, rightColumn, 95);
-      drawField('Membership Category', getReceiptMembershipCategory(user), margin + 3, 110);
-      drawField('Payment Status', selectedReceipt.status, rightColumn, 110);
-
-      pdf.setDrawColor(226, 232, 240);
-      pdf.setFillColor(255, 255, 255);
-      pdf.roundedRect(margin, 120, contentWidth, 25, 3, 3, 'FD');
-      drawField('Purpose of Payment', `${displayReceiptLabel(selectedReceipt)} - ${receiptPurposeDetailEn(selectedReceipt)}`, margin + 3, 127, contentWidth - 43);
-      drawField('Amount', `Rs. ${Number(selectedReceipt.amount || 0).toLocaleString('en-IN')}.00`, pageWidth - 42, 127, 29);
-      pdf.setDrawColor(226, 232, 240);
-      pdf.line(margin, 136, pageWidth - margin, 136);
-      pdf.setFontSize(8);
-      pdf.setTextColor(51, 65, 85);
-      pdf.text('AMOUNT IN WORDS', margin + 3, 141);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setTextColor(15, 23, 42);
-      pdf.text(`Rupees ${convertNumberToWords(Number(selectedReceipt.amount || 0)).trim()} Only`, margin + 33, 141);
-
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(7);
-      pdf.setTextColor(51, 65, 85);
-      pdf.text('TRANSACTION DETAILS', margin, 153);
-      pdf.setFillColor(255, 255, 255);
-      pdf.roundedRect(margin, 156, contentWidth, 28, 3, 3, 'FD');
-      drawField('Razorpay Order ID', selectedReceipt.orderId || '-', margin + 3, 163);
-      drawField('Razorpay Payment ID', selectedReceipt.paymentId || '-', rightColumn, 163);
-      drawField('Transaction ID', selectedReceipt.transactionId || '-', margin + 3, 175);
-      drawField('Payment Time', selectedReceipt.paymentTime || '-', rightColumn, 175);
-
-      pdf.setDrawColor(5, 150, 105);
-      pdf.setFillColor(236, 253, 245);
-      pdf.roundedRect(margin + 2, 187, 48, 10, 5, 5, 'FD');
-      pdf.circle(margin + 8, 192, 3, 'S');
-      pdf.setLineWidth(0.7);
-      pdf.line(margin + 6.7, 192, margin + 7.7, 193);
-      pdf.line(margin + 7.7, 193, margin + 9.6, 190.7);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(7.5);
-      pdf.setTextColor(5, 150, 105);
-      pdf.text('APPROVED & VERIFIED', margin + 13, 193.4);
-      if (sealData.startsWith('data:')) {
-        pdf.addImage(sealData, 'PNG', pageWidth - 36, 178, 18, 18, undefined, 'FAST');
-      }
-      pdf.setFontSize(6.5);
-      pdf.setTextColor(71, 85, 105);
-      pdf.text('Authorized Signatory', pageWidth - 27, 198, { align: 'center' });
-
-      const pdfBlob = pdf.output('blob');
-      if (!triggerFileDownload(pdfBlob, `Receipt_${selectedReceipt?.receiptNo || 'HCRS'}.pdf`)) {
-        throw new Error('Browser blocked the PDF download');
-      }
-      
+      await downloadSingleReceipt(user, selectedReceipt, 'pdf');
       toast.success('Receipt PDF downloaded successfully!', { id: loadingToast });
     } catch (error) {
-      console.error('Error generating PDF:', error);
-      toast.error('Could not generate PDF. Please try Print/Save as PDF instead.', { id: loadingToast });
+      console.error('Error generating receipt PDF:', error);
+      toast.error('Could not generate PDF. Please try Print / Save as PDF.', { id: loadingToast });
     }
   };
 
@@ -530,7 +348,7 @@ export default function PaymentReceipts({ user, variant = 'default' }: PaymentRe
       {/* Printable Receipt Modal */}
       {selectedReceipt && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-white rounded-[32px] w-full max-w-lg shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="bg-white rounded-[32px] w-full max-w-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]">
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
               <span className="text-[10px] font-black uppercase text-brand-magenta tracking-widest">Official Document</span>
@@ -544,151 +362,10 @@ export default function PaymentReceipts({ user, variant = 'default' }: PaymentRe
               </Button>
             </div>
 
-            {/* Modal Scrollable Container */}
-            <div className="overflow-y-auto p-6 flex-1">
-              <div
-                id="printable-receipt-card"
-                className="bg-white border-2 border-dashed border-slate-300 rounded-3xl p-6 font-sans relative overflow-hidden"
-                style={{ contentVisibility: 'visible' }}
-              >
-                {/* Official Stamp Watermark background */}
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.03] select-none pointer-events-none">
-                  <img src={FALLBACK_LOGO_URL} alt="HCRS Logo Watermark" className="w-72 h-72 object-contain" crossOrigin="anonymous" referrerPolicy="no-referrer" />
-                </div>
-
-                {/* Receipt Header */}
-                <div className="flex flex-col items-center text-center border-b border-slate-200 pb-4 mb-5">
-                  <div className="w-16 h-16 rounded-full p-1 border border-slate-200 shadow-sm bg-gradient-to-b from-white via-slate-50 to-slate-100 flex items-center justify-center mb-2 overflow-hidden">
-                    <div className="bg-white rounded-full p-0.5 w-full h-full flex items-center justify-center overflow-hidden">
-                      <img 
-                        src={FALLBACK_LOGO_URL} 
-                        alt="HCRS Logo" 
-                        className="w-12 h-12 object-contain" 
-                        crossOrigin="anonymous" 
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
-                  </div>
-                  <h2 className="text-md font-black text-slate-900 tracking-tight leading-none uppercase">
-                    Highrich Community Revival Society
-                  </h2>
-                  <p className="text-[7px] text-slate-400 font-extrabold uppercase tracking-widest mt-1">
-                    Reg. No: {HCRS_OFFICIAL_DETAILS.registrationNumber} | {HCRS_OFFICIAL_DETAILS.website}
-                  </p>
-                  <p className="text-[8px] text-slate-500 font-bold mt-1.5 max-w-xs leading-normal">
-                    {HCRS_OFFICIAL_DETAILS.addressLine1}<br />
-                    {HCRS_OFFICIAL_DETAILS.addressLine2}
-                  </p>
-                </div>
-
-                {/* Receipt Sub-header */}
-                <div className="bg-slate-950 text-white text-center rounded-xl py-1.5 mb-5 font-black text-[10px] tracking-widest uppercase shadow-sm">
-                  {receiptTitleFor(user, selectedReceipt)} (അംഗത്വ രസീത്)
-                </div>
-
-                {/* Grid Details */}
-                <div className="grid grid-cols-2 gap-y-3.5 gap-x-6 text-[11px] mb-5 border-b border-slate-100 pb-5">
-                  <div>
-                    <span className="text-slate-700 font-extrabold uppercase text-[9px] block">Receipt Number</span>
-                    <span className="font-extrabold text-slate-900 font-mono text-xs">{selectedReceipt.receiptNo}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-slate-700 font-extrabold uppercase text-[9px] block">Date of Payment</span>
-                    <span className="font-extrabold text-slate-900 font-mono">{selectedReceipt.paymentDate}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-700 font-extrabold uppercase text-[9px] block">Received From (അംഗത്തിന്റെ പേര്)</span>
-                    <span className="font-black text-slate-900 uppercase text-xs">{user.name}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-slate-700 font-extrabold uppercase text-[9px] block">Membership ID</span>
-                    <span className="font-extrabold text-brand-blue font-mono text-xs">{user.membershipId}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-700 font-extrabold uppercase text-[9px] block">Mobile Number</span>
-                    <span className="font-extrabold text-slate-900 font-mono">{user.mobile}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-slate-700 font-extrabold uppercase text-[9px] block">District / Assembly</span>
-                    <span className="font-extrabold text-slate-900 truncate">
-                      {user.district} / {user.assemblyConstituency}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-700 font-extrabold uppercase text-[9px] block">Membership Category</span>
-                    <span className="font-black text-brand-blue text-xs">{getReceiptMembershipCategory(user)}</span>
-                  </div>
-                </div>
-
-                {/* Payment Breakdown / Items Table */}
-                <div className="border border-slate-200 rounded-2xl overflow-hidden mb-5">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-[9px] font-black uppercase text-slate-500">
-                        <th className="py-2 px-3">Purpose of Payment</th>
-                        <th className="py-2 px-3 text-right">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody className="text-[11px] font-bold text-slate-700">
-                      <tr>
-                        <td className="py-3 px-3">
-                          <p className="font-black text-slate-900">{displayReceiptLabel(selectedReceipt)}</p>
-                          <p className="text-[9.5px] text-slate-600 font-bold mt-0.5">
-                            {receiptPurposeDetailMl(selectedReceipt)} ({receiptPurposeDetailEn(selectedReceipt)})
-                          </p>
-                        </td>
-                        <td className="py-3 px-3 text-right text-slate-950 font-black">₹{selectedReceipt.amount}.00</td>
-                      </tr>
-                      <tr className="border-t border-slate-100 bg-slate-50/40 text-slate-900 text-[11px]">
-                        <td className="py-2.5 px-3 font-extrabold text-slate-700 uppercase text-[9px] text-right">Total Paid:</td>
-                        <td className="py-2.5 px-3 text-right font-black text-brand-magenta text-xs">₹{selectedReceipt.amount}.00</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Amount in words */}
-                <div className="mb-6 bg-slate-50 border border-slate-100 rounded-xl p-3 text-[10px] text-slate-700 font-bold leading-relaxed">
-                  <span className="font-black text-slate-600 uppercase text-[8px] block mb-0.5">Amount in Words</span>
-                  Rupees <span className="font-extrabold text-slate-900">{convertNumberToWords(selectedReceipt.amount)}Only</span>
-                </div>
-
-                {/* Genuine transaction references are shown when the payment source supplied them. */}
-                <div className="mb-6 border border-slate-200 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-[9px]">
-                  <div>
-                    <span className="block uppercase font-black text-slate-500">Razorpay Order ID</span>
-                    <b className="block text-slate-900 font-mono break-all mt-0.5">{selectedReceipt.orderId || '-'}</b>
-                  </div>
-                  <div>
-                    <span className="block uppercase font-black text-slate-500">Razorpay Payment ID</span>
-                    <b className="block text-slate-900 font-mono break-all mt-0.5">{selectedReceipt.paymentId || '-'}</b>
-                  </div>
-                  <div>
-                    <span className="block uppercase font-black text-slate-500">Transaction ID</span>
-                    <b className="block text-slate-900 font-mono break-all mt-0.5">{selectedReceipt.transactionId || '-'}</b>
-                  </div>
-                  <div>
-                    <span className="block uppercase font-black text-slate-500">Payment Time</span>
-                    <b className="block text-slate-900 font-mono break-all mt-0.5">{selectedReceipt.paymentTime || '-'}</b>
-                  </div>
-                </div>
-
-                {/* Footer seal and verify signature block */}
-                <div className="flex justify-between items-end pt-4 border-t border-slate-200/60">
-                  <div className="flex items-center gap-1.5 text-green-600">
-                    <ShieldCheck className="w-4 h-4" />
-                    <span className="text-[9px] font-black uppercase tracking-wider">Secured & Verified</span>
-                  </div>
-                  <div className="text-right flex flex-col items-center">
-                    <img
-                      src="/hcrs-official-seal.png"
-                      alt="Official HCRS Seal"
-                      className="w-16 h-16 object-contain mix-blend-multiply mb-1"
-                    />
-                    <p className="text-[8px] font-extrabold text-slate-600">Authorized Signatory</p>
-                  </div>
-                </div>
-              </div>
+            {/* Modal Scrollable Container: the same receipt design used for print and PDF */}
+            <div className="overflow-y-auto p-3 sm:p-5 flex-1 bg-slate-100">
+              <style>{RECEIPT_CARD_CSS}</style>
+              <ScaledReceipt html={buildReceiptCardHtml(user, selectedReceipt, receiptQr)} />
             </div>
 
             {/* Modal Actions */}

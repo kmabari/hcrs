@@ -127,7 +127,7 @@ import { onSnapshot, collection, query, where, orderBy, serverTimestamp, doc, de
 import { auth, db, storage } from '@/lib/firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { compressImage } from '@/src/lib/imageUtils';
-import { buildRegistrationReceipt, buildProfileRenewalReceipt, printA4Receipts, downloadReceiptsPdfFast } from '@/src/lib/receiptUtils';
+import { buildRegistrationReceipt, buildProfileRenewalReceipt, printA4Receipts } from '@/src/lib/receiptUtils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -2519,35 +2519,26 @@ export default function AdminDashboard({
     return entries;
   };
 
-  // Fast text-drawn PDF: one file for the given members (a district, or the filtered list).
-  const downloadTotalReceiptsPdf = async (membersToExport: UserProfile[], label: string, doneKey?: string) => {
-    if (isReceiptsPdfRunning) return;
+  // Same receipt design as the member sees: 3 per A4 with cut lines. Opens the print
+  // window; choose a printer or "Save as PDF" there (fast, exact, one file).
+  const downloadTotalReceiptsPdf = (membersToExport: UserProfile[], label: string, doneKey?: string) => {
     const entries = buildReceiptEntries(membersToExport);
     if (entries.length === 0) {
-      toast.error('ഡൗൺലോഡ് ചെയ്യാനുള്ള രസീതുകൾ ഇല്ല.');
+      toast.error('പ്രിന്റ് ചെയ്യാനുള്ള രസീതുകൾ ഇല്ല.');
       return;
     }
-    setIsReceiptsPdfRunning(true);
-    const toastId = toast.loading(`രസീത് PDF തയ്യാറാക്കുന്നു... 0/${entries.length}`);
-    try {
-      const date = new Date().toISOString().slice(0, 10);
-      const result = await downloadReceiptsPdfFast(entries, {
-        fileName: `${label}_${entries.length}_receipts_${date}.pdf`,
-        heading: label.replace(/_/g, ' '),
-        onProgress: (done, total) => toast.loading(`രസീത് PDF തയ്യാറാക്കുന്നു... ${done}/${total}`, { id: toastId })
-      });
-      toast.success(`${result.receipts} രസീതുകൾ (${result.pages} പേജ്) ഒരു PDF ആയി ഡൗൺലോഡ് ചെയ്തു.`, { id: toastId, duration: 8000 });
-      if (doneKey) setReceiptDistrictsDone(prev => {
-        const next = { ...prev, [doneKey]: date };
-        try { localStorage.setItem('hcrs_receipt_pdf_done', JSON.stringify(next)); } catch { /* ignore */ }
-        return next;
-      });
-    } catch (error: any) {
-      console.error('Receipts PDF failed:', error);
-      toast.error('രസീത് PDF ഡൗൺലോഡ് പരാജയപ്പെട്ടു: ' + (error?.message || 'Error'), { id: toastId });
-    } finally {
-      setIsReceiptsPdfRunning(false);
+    const date = new Date().toISOString().slice(0, 10);
+    const opened = printA4Receipts(entries, `${label}_${entries.length}_receipts_${date}`);
+    if (!opened) {
+      toast.error('Pop-up തടഞ്ഞു. ഈ സൈറ്റിന് pop-up അനുവദിക്കുക.');
+      return;
     }
+    toast.success(`${entries.length} രസീതുകൾ (${Math.ceil(entries.length / 3)} പേജ്) തുറന്നു. Print-ൽ "Save as PDF" തിരഞ്ഞെടുക്കുക.`, { duration: 9000 });
+    if (doneKey) setReceiptDistrictsDone(prev => {
+      const next = { ...prev, [doneKey]: date };
+      try { localStorage.setItem('hcrs_receipt_pdf_done', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
   };
 
   const [receiptDistrictsDone, setReceiptDistrictsDone] = useState<Record<string, string>>(() => {
@@ -3934,11 +3925,11 @@ export default function AdminDashboard({
                         title="ഓരോ ജില്ലയുടെയും രസീതുകൾ ഓരോ PDF ആയി"
                       >
                         <Download className="w-4 h-4 mr-1" />
-                        ജില്ല തിരിച്ച് രസീത് PDF ({actualMembers.length})
+                        ജില്ല തിരിച്ച് രസീത് Print / PDF ({actualMembers.length})
                       </Button>
                       {showReceiptDistricts && (
                         <div className="w-full basis-full rounded-xl border border-emerald-200 bg-emerald-50/60 p-2 space-y-1.5">
-                          <p className="text-[11px] font-bold text-emerald-900 px-1">ഓരോ ജില്ലയ്ക്കും ഒരു PDF (A4-ൽ 2 രസീത് വീതം, Serial No ക്രമത്തിൽ). ഡൗൺലോഡ് ചെയ്തവയ്ക്ക് ✅ വരും.</p>
+                          <p className="text-[11px] font-bold text-emerald-900 px-1">ഓരോ ജില്ലയ്ക്കും ഒരു ഫയൽ: A4-ൽ 3 രസീത് വീതം, മുറിക്കാനുള്ള വരയോടെ, Serial No ക്രമത്തിൽ. ബട്ടൺ അമർത്തിയാൽ പ്രിന്റ് തുറക്കും — പ്രിന്റർ അല്ലെങ്കിൽ "Save as PDF" തിരഞ്ഞെടുക്കുക. എടുത്തവയ്ക്ക് ✅ വരും.</p>
                           {receiptDistrictGroups.map(g => {
                             const count = buildReceiptEntries(g.members).length;
                             const done = receiptDistrictsDone[g.code];
@@ -3946,7 +3937,7 @@ export default function AdminDashboard({
                               <div key={g.code} className="flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5">
                                 <div className="flex-1 min-w-0">
                                   <p className="text-xs font-black text-slate-900 truncate">{done ? '✅ ' : ''}{g.name}</p>
-                                  <p className="text-[10px] font-bold text-slate-500">{g.members.length} അംഗങ്ങൾ • {count} രസീത്{done ? ` • ഡൗൺലോഡ്: ${done}` : ''}</p>
+                                  <p className="text-[10px] font-bold text-slate-500">{g.members.length} അംഗങ്ങൾ • {count} രസീത്{done ? ` • എടുത്തത്: ${done}` : ''}</p>
                                 </div>
                                 <Button
                                   size="sm"
@@ -3954,8 +3945,8 @@ export default function AdminDashboard({
                                   onClick={() => downloadTotalReceiptsPdf(g.members, `HCRS_Receipts_${g.name.replace(/\s+/g, '_')}`, g.code)}
                                   className="h-8 rounded-lg text-[11px] font-bold !bg-emerald-600 hover:!bg-emerald-700 !text-white"
                                 >
-                                  {isReceiptsPdfRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 mr-1" />}
-                                  PDF
+                                  <Printer className="w-3.5 h-3.5 mr-1" />
+                                  Print / PDF
                                 </Button>
                               </div>
                             );
