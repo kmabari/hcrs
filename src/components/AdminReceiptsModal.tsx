@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { X, Receipt, Plus, Calendar, FileText, CheckCircle2, Printer } from 'lucide-react';
 import { buildRegistrationReceipt, printA4Receipts } from '../lib/receiptUtils';
 import { getReceiptPaymentKey } from '../lib/paymentReceiptInvariants';
+import { displayReceiptLabel } from '../lib/receiptUtils';
 
 interface AdminReceiptsModalProps {
   member: UserProfile;
@@ -289,7 +290,7 @@ export default function AdminReceiptsModal({ member, onClose }: AdminReceiptsMod
                       className="flex items-center justify-between p-3.5 bg-slate-50 border border-slate-150/80 rounded-2xl"
                     >
                       <div>
-                        <h5 className="font-extrabold text-slate-900 text-xs sm:text-sm">{receipt.receiptLabel}</h5>
+                        <h5 className="font-extrabold text-slate-900 text-xs sm:text-sm">{displayReceiptLabel(receipt)}</h5>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-[9px] text-slate-400 font-bold">
                           <span>No: {receipt.receiptNo}</span>
                           <span>•</span>

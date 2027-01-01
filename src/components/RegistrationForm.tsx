@@ -538,11 +538,15 @@ export default function RegistrationForm({
               )}
             </CardTitle>
             <CardDescription className="text-slate-700 font-extrabold uppercase tracking-wider text-xs sm:text-sm mt-1 sm:mt-2">
-              {step === 'details' ? 'Official Membership Application • Step 1' : 'Secure Treasury Portal • Step 2'}
+              {step === 'details' ? 'District Ad Hoc Membership Application • Step 1' : 'Secure Treasury Portal • Step 2'}
             </CardDescription>
           </CardHeader>
 
           <CardContent className="p-4 sm:p-7 md:p-9">
+                    <div className="mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-left">
+                      <p className="text-xs sm:text-sm font-black text-amber-950 leading-relaxed">ഇത് ഭരണസമിതി തീരുമാനപ്രകാരമുള്ള ജില്ലാ അഡ്ഹോക്ക് അംഗത്വമാണ്. സൊസൈറ്റിയുടെ പൊതുയോഗത്തിലും ഭരണസമിതി തിരഞ്ഞെടുപ്പിലും വോട്ടവകാശം നൽകുന്നതല്ല.</p>
+                      <p className="text-[11px] font-bold text-amber-900 mt-1">(This is a District Ad Hoc Membership as decided by the Governing Body. It does not carry voting rights in the General Body or in Governing Body elections.)</p>
+                    </div>
             {step === 'details' ? (
               <Form {...form}>
                 <form onSubmit={handleNextStep} className="space-y-6 sm:space-y-7">

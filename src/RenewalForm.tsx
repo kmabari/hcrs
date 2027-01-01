@@ -356,7 +356,7 @@ export default function RenewalForm({ onBack, onSuccess, initialMobile }: Renewa
             <Logo className="scale-110 mx-auto" />
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 uppercase tracking-tight leading-none">
-            {t('renewal_title', 'Membership Renewal')}
+            {t('renewal_title', 'District Ad Hoc Membership Renewal')}
           </h2>
           <p className="text-xs font-black text-[#c9a227] mt-2 uppercase tracking-widest leading-none">
             HIGHRICH COMMUNITY REVIVAL SOCIETY
@@ -449,6 +449,10 @@ export default function RenewalForm({ onBack, onSuccess, initialMobile }: Renewa
 
                 return (
                   <div className="space-y-4">
+                    <div className="mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-left">
+                      <p className="text-xs sm:text-sm font-black text-amber-950 leading-relaxed">ഇത് ഭരണസമിതി തീരുമാനപ്രകാരമുള്ള ജില്ലാ അഡ്ഹോക്ക് അംഗത്വമാണ്. സൊസൈറ്റിയുടെ പൊതുയോഗത്തിലും ഭരണസമിതി തിരഞ്ഞെടുപ്പിലും വോട്ടവകാശം നൽകുന്നതല്ല.</p>
+                      <p className="text-[11px] font-bold text-amber-900 mt-1">(This is a District Ad Hoc Membership as decided by the Governing Body. It does not carry voting rights in the General Body or in Governing Body elections.)</p>
+                    </div>
                     <div className="flex justify-between items-center px-4 py-3 bg-slate-50 rounded-2xl border-2 border-slate-200">
                       <span className="text-xs font-black text-slate-700 uppercase tracking-wider">{t('renewal_fee_label', 'Renewal Fee')}</span>
                       <span className="text-2xl font-black text-[#1a2b5c]">₹{renewalFee}</span>

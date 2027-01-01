@@ -10,7 +10,7 @@ import html2canvas from 'html2canvas';
 import { html2canvasOklchOnClone, imageUrlToDataUrl, triggerFileDownload } from '../lib/imageUtils';
 import { jsPDF } from 'jspdf';
 import { toast } from 'sonner';
-import { buildRegistrationReceipt, buildProfileRenewalReceipt, getReceiptMembershipCategory } from '../lib/receiptUtils';
+import { buildRegistrationReceipt, buildProfileRenewalReceipt, getReceiptMembershipCategory, displayReceiptLabel, receiptPurposeDetailEn, receiptPurposeDetailMl, receiptTitleFor } from '../lib/receiptUtils';
 import { getReceiptPaymentKey } from '../lib/paymentReceiptInvariants';
 
 interface PaymentReceiptsProps {
@@ -358,7 +358,7 @@ export default function PaymentReceipts({ user, variant = 'default' }: PaymentRe
       pdf.roundedRect(margin, 46, contentWidth, 13, 4, 4, 'F');
       pdf.setTextColor(255, 255, 255);
       pdf.setFontSize(11);
-      pdf.text('OFFICIAL PAYMENT RECEIPT', pageWidth / 2, 54, { align: 'center' });
+      pdf.text(receiptTitleFor(user, selectedReceipt), pageWidth / 2, 54, { align: 'center' });
 
       drawField('Receipt Number', selectedReceipt.receiptNo, margin + 3, 65);
       drawField('Date of Payment', selectedReceipt.paymentDate, rightColumn, 65);
@@ -372,7 +372,7 @@ export default function PaymentReceipts({ user, variant = 'default' }: PaymentRe
       pdf.setDrawColor(226, 232, 240);
       pdf.setFillColor(255, 255, 255);
       pdf.roundedRect(margin, 120, contentWidth, 25, 3, 3, 'FD');
-      drawField('Purpose of Payment', selectedReceipt.receiptLabel, margin + 3, 127, contentWidth - 43);
+      drawField('Purpose of Payment', `${displayReceiptLabel(selectedReceipt)} - ${receiptPurposeDetailEn(selectedReceipt)}`, margin + 3, 127, contentWidth - 43);
       drawField('Amount', `Rs. ${Number(selectedReceipt.amount || 0).toLocaleString('en-IN')}.00`, pageWidth - 42, 127, 29);
       pdf.setDrawColor(226, 232, 240);
       pdf.line(margin, 136, pageWidth - margin, 136);
@@ -437,7 +437,7 @@ export default function PaymentReceipts({ user, variant = 'default' }: PaymentRe
         receipts.map((receipt) => (
           <div key={receipt.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5 bg-white/10 border border-white/10">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-black text-white truncate">{receipt.receiptLabel} • ₹{receipt.amount}</p>
+              <p className="text-sm font-black text-white truncate">{displayReceiptLabel(receipt)} • ₹{receipt.amount}</p>
               <p className="text-xs font-bold truncate" style={{ color: '#CECBF6' }}>{receipt.paymentDate} • No: {receipt.receiptNo}</p>
             </div>
             <button
@@ -494,7 +494,7 @@ export default function PaymentReceipts({ user, variant = 'default' }: PaymentRe
                   <Receipt className="w-4.5 h-4.5" />
                 </div>
                 <div>
-                  <h4 className="font-extrabold text-slate-950 text-xs sm:text-sm">{receipt.receiptLabel}</h4>
+                  <h4 className="font-extrabold text-slate-950 text-xs sm:text-sm">{displayReceiptLabel(receipt)}</h4>
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-[10px] text-slate-600 font-extrabold">
                     <span>No: {receipt.receiptNo}</span>
                     <span className="hidden sm:inline">•</span>
@@ -583,7 +583,7 @@ export default function PaymentReceipts({ user, variant = 'default' }: PaymentRe
 
                 {/* Receipt Sub-header */}
                 <div className="bg-slate-950 text-white text-center rounded-xl py-1.5 mb-5 font-black text-[10px] tracking-widest uppercase shadow-sm">
-                  Official Payment Receipt (പേയ്‌മെന്റ് രസീത്)
+                  {receiptTitleFor(user, selectedReceipt)} (അംഗത്വ രസീത്)
                 </div>
 
                 {/* Grid Details */}
@@ -632,11 +632,9 @@ export default function PaymentReceipts({ user, variant = 'default' }: PaymentRe
                     <tbody className="text-[11px] font-bold text-slate-700">
                       <tr>
                         <td className="py-3 px-3">
-                          <p className="font-black text-slate-900">{selectedReceipt.receiptLabel}</p>
+                          <p className="font-black text-slate-900">{displayReceiptLabel(selectedReceipt)}</p>
                           <p className="text-[9.5px] text-slate-600 font-bold mt-0.5">
-                            {selectedReceipt.receiptType === 'Annual Renewal' 
-                              ? `HCRS Annual Membership Subscription & Support Sinking Fund Renewal`
-                              : `HCRS Lifetime/Standard Membership Registration Security Fee`}
+                            {receiptPurposeDetailMl(selectedReceipt)} ({receiptPurposeDetailEn(selectedReceipt)})
                           </p>
                         </td>
                         <td className="py-3 px-3 text-right text-slate-950 font-black">₹{selectedReceipt.amount}.00</td>

@@ -23,6 +23,7 @@ interface MembershipCardProps {
 }
 
 export default function MembershipCard({ member, onUpdatePhoto, showCelebration = true, isAdmin = false, onLogout, isReadOnly = false, onScreenshotModeChange }: MembershipCardProps) {
+  const isLifeMemberForPdf = String(member.membership_type || '').toUpperCase().includes('LIFE') || member.membershipType === 'Life';
   const cardRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -317,7 +318,7 @@ export default function MembershipCard({ member, onUpdatePhoto, showCelebration 
       pdf.setFontSize(8.5);
       pdf.setFont('helvetica', 'normal');
       pdf.setTextColor(100, 116, 139);
-      pdf.text('OFFICIAL MEMBERSHIP IDENTITY CARD • A4 PRINT COPY', 105, 21, { align: 'center' });
+      pdf.text((isLifeMemberForPdf ? 'OFFICIAL LIFE MEMBERSHIP IDENTITY CARD' : 'DISTRICT AD HOC MEMBERSHIP IDENTITY CARD') + ' • A4 PRINT COPY', 105, 21, { align: 'center' });
 
       // Add Card image
       pdf.addImage(imgData, 'JPEG', xPos, yPos, cardWidth, cardHeight, undefined, 'FAST');
@@ -472,7 +473,7 @@ export default function MembershipCard({ member, onUpdatePhoto, showCelebration 
           <!DOCTYPE html>
           <html>
             <head>
-              <title>HCRS Membership Card - ${member.name}</title>
+              <title>HCRS District Ad Hoc Membership Card - ${member.name}</title>
               <style>
                 @page {
                   size: A4 portrait;
@@ -573,7 +574,7 @@ export default function MembershipCard({ member, onUpdatePhoto, showCelebration 
             <body onload="window.print();">
               <div class="print-header">
                 <h1>Highrich Community Revival Society</h1>
-                <p>Official Membership Identity Card • A4 Print Copy</p>
+                <p>${isLifeMemberForPdf ? 'Official Life Membership Identity Card' : 'District Ad Hoc Membership Identity Card'} • A4 Print Copy</p>
               </div>
               <div class="card-container">
                 <img src="${imgData}" class="card-image" alt="Membership Card" />
@@ -885,7 +886,7 @@ export default function MembershipCard({ member, onUpdatePhoto, showCelebration 
                   </h1>
                   <div className={`w-full h-[1px] my-0.5 ${isLifeMember ? 'bg-amber-800/35' : 'bg-slate-350'}`} />
                   <p className={`text-[8.5px] font-black tracking-widest uppercase leading-none italic ${isLifeMember ? 'text-amber-950 font-sans' : 'text-[#1a2b5c]'}`}>
-                    {isLifeMember ? "LIFE MEMBER" : "OFFICIAL MEMBER"}
+                    {isLifeMember ? "LIFE MEMBER" : "DISTRICT AD HOC MEMBER"}
                   </p>
                 </div>
               </div>

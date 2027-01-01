@@ -54,8 +54,8 @@ function showInteractiveDemoPaymentModal(
     const { paymentType, name, mobile, memberId } = options;
     const amount = paymentType === 'registration' ? 200 : 100;
     const title = paymentType === 'registration' 
-      ? 'HCRS 1-Year Membership Registration' 
-      : 'HCRS 1-Year Membership Renewal';
+      ? 'HCRS District Ad Hoc Membership Fee' 
+      : 'HCRS District Ad Hoc Membership Renewal';
 
     // Create modal container
     const modalOverlay = document.createElement('div');
@@ -305,8 +305,8 @@ export async function processRazorpayPayment(
       currency: orderData.currency || 'INR',
       name: 'HIGHRICH COMMUNITY REVIVAL SOCIETY (HCRS)',
       description: paymentType === 'registration' 
-        ? '1-Year Membership Registration Fee (₹200)' 
-        : '1-Year Membership Renewal Fee (₹100)',
+        ? 'District Ad Hoc Membership & Annual Subscription (₹200)' 
+        : 'District Ad Hoc Membership Renewal – Annual Subscription (₹100)',
       order_id: orderData.orderId,
       prefill: {
         name: name || '',

@@ -88,10 +88,40 @@ export const buildProfileRenewalReceipt = (member: UserProfile): PaymentReceipt 
   };
 };
 
-export const getReceiptMembershipCategory = (member: UserProfile): 'LIFE MEMBER' | 'ADHOC MEMBER' =>
+export const getReceiptMembershipCategory = (member: UserProfile): 'LIFE MEMBER' | 'DISTRICT AD HOC MEMBER' =>
   member.membership_type === 'LIFE_MEMBER' || member.membershipType === 'Life'
     ? 'LIFE MEMBER'
-    : 'ADHOC MEMBER';
+    : 'DISTRICT AD HOC MEMBER';
+
+// Display-only wording, matching the printed manual receipt book
+// ("DISTRICT AD HOC MEMBERSHIP RECEIPT", "മെമ്പർഷിപ്പ് & വാർഷിക വരിസംഖ്യ").
+// Stored receiptType / receiptLabel values in Firestore are NOT changed.
+const isLifeReceipt = (r: Partial<PaymentReceipt>) =>
+  r?.receiptType === 'Life Membership' || /life/i.test(String(r?.receiptLabel || ''));
+export const isRenewalReceipt = (r: Partial<PaymentReceipt>) =>
+  String(r?.receiptType || '') === 'Annual Renewal' || String(r?.receiptType || '') === 'Membership Renewal' ||
+  /renewal/i.test(String(r?.receiptLabel || ''));
+
+export const displayReceiptLabel = (r: Partial<PaymentReceipt>): string => {
+  if (isLifeReceipt(r)) return String(r?.receiptLabel || 'Life Membership Receipt');
+  return isRenewalReceipt(r) ? 'District Ad Hoc Membership Renewal' : 'District Ad Hoc Membership';
+};
+
+/** English-only detail line (safe for jsPDF, which cannot draw Malayalam). */
+export const receiptPurposeDetailEn = (r: Partial<PaymentReceipt>): string => {
+  if (isLifeReceipt(r)) return 'Life Membership';
+  return isRenewalReceipt(r) ? 'Annual Subscription (Renewal)' : 'Membership & Annual Subscription';
+};
+
+export const receiptPurposeDetailMl = (r: Partial<PaymentReceipt>): string => {
+  if (isLifeReceipt(r)) return 'ആജീവനാന്ത അംഗത്വം';
+  return isRenewalReceipt(r) ? 'വാർഷിക വരിസംഖ്യ (പുതുക്കൽ)' : 'മെമ്പർഷിപ്പ് & വാർഷിക വരിസംഖ്യ';
+};
+
+export const receiptTitleFor = (member: UserProfile, r?: Partial<PaymentReceipt>): string =>
+  (member.membership_type === 'LIFE_MEMBER' || member.membershipType === 'Life' || (r && isLifeReceipt(r)))
+    ? 'OFFICIAL PAYMENT RECEIPT'
+    : 'DISTRICT AD HOC MEMBERSHIP RECEIPT';
 
 const escapeHtml = (value: unknown): string => String(value ?? '-')
   .replace(/&/g, '&amp;')
@@ -116,7 +146,7 @@ const buildReceiptCardHtml = (member: UserProfile, receipt: PaymentReceipt): str
           <p class="reg">REG. NO: ${HCRS_OFFICIAL_DETAILS.registrationNumber} &nbsp;|&nbsp; ${HCRS_OFFICIAL_DETAILS.website.toUpperCase()}</p>
           <p class="address">${HCRS_OFFICIAL_DETAILS.addressLine1}<br/>${HCRS_OFFICIAL_DETAILS.addressLine2}</p>
         </header>
-        <div class="receipt-title">OFFICIAL PAYMENT RECEIPT<br/><small>(പേയ്‌മെന്റ് രസീത്)</small></div>
+        <div class="receipt-title">${receiptTitleFor(member, receipt)}<br/><small>(അംഗത്വ രസീത്)</small></div>
         <div class="grid member-grid">
           <div><label>Receipt Number</label><strong>${escapeHtml(receipt.receiptNo)}</strong></div>
           <div><label>Date of Payment / Joining</label><strong>${escapeHtml(receipt.paymentDate)}</strong></div>
@@ -128,7 +158,7 @@ const buildReceiptCardHtml = (member: UserProfile, receipt: PaymentReceipt): str
           <div><label>Payment Status</label><strong>${escapeHtml(receipt.status)}</strong></div>
         </div>
         <div class="payment-box">
-          <div><label>Purpose of Payment</label><strong>${escapeHtml(receipt.receiptLabel)}</strong></div>
+          <div><label>Purpose of Payment</label><strong>${escapeHtml(displayReceiptLabel(receipt))}</strong><small style="display:block;font-weight:700;color:#475569;margin-top:2px">${escapeHtml(receiptPurposeDetailMl(receipt))} (${escapeHtml(receiptPurposeDetailEn(receipt))})</small></div>
           <div class="amount"><label>Amount</label><strong>₹${escapeHtml(receipt.amount)}.00</strong></div>
         </div>
         <div class="total"><span>TOTAL PAID</span><strong>₹${escapeHtml(receipt.amount)}.00</strong></div>

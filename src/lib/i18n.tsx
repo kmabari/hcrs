@@ -426,8 +426,8 @@ export const staticTranslations: TranslationDictionary = {
     hi: "खाता स्थिति"
   },
   "dashboard_id_card": {
-    ml: "ഡിജിറ്റൽ മെമ്പർഷിപ്പ് കാർഡ്",
-    en: "Digital Membership Card",
+    ml: "ജില്ലാ അഡ്ഹോക്ക് അംഗത്വ കാർഡ്",
+    en: "District Ad Hoc Membership Card",
     hi: "डिजिटल सदस्यता कार्ड"
   },
   "dashboard_download_pdf": {
@@ -607,8 +607,8 @@ export const staticTranslations: TranslationDictionary = {
     hi: "पंजीकरण फॉर्म पर जाएं"
   },
   "reg_title": {
-    ml: "മെമ്പർഷിപ്പ് രജിസ്ട്രേഷൻ (Registration)",
-    en: "Membership Registration",
+    ml: "ജില്ലാ അഡ്ഹോക്ക് അംഗത്വ രജിസ്ട്രേഷൻ",
+    en: "District Ad Hoc Membership Registration",
     hi: "सदस्यता पंजीकरण"
   },
   "reg_fast_title": {
@@ -634,8 +634,8 @@ export const staticTranslations: TranslationDictionary = {
 
   // Added Renewal translation keys
   "renewal_title": {
-    ml: "മെമ്പർഷിപ്പ് പുതുക്കൽ (Renewal)",
-    en: "Membership Renewal",
+    ml: "ജില്ലാ അഡ്ഹോക്ക് അംഗത്വം പുതുക്കൽ (Renewal)",
+    en: "District Ad Hoc Membership Renewal",
     hi: "सदस्यता नवीनीकरण"
   },
   "renewal_search_label": {
