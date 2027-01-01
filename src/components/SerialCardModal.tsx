@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { toast } from 'sonner';
 import { Download, X } from 'lucide-react';
-import { html2canvasOklchOnClone, triggerFileDownload } from '../lib/imageUtils';
+import { html2canvasOklchOnClone, triggerFileDownload, imageUrlToDataUrl } from '../lib/imageUtils';
 import { FALLBACK_LOGO_URL } from '../constants';
 
 /**
@@ -67,6 +67,11 @@ export async function downloadSerialCardImage(elementId: string, data: SerialCar
   const t = toast.loading('സീരിയൽ കാർഡ് ചിത്രം തയ്യാറാക്കുന്നു...');
   try {
     if ((document as any).fonts?.ready) { try { await (document as any).fonts.ready; } catch { /* ignore */ } }
+    // Inline the logo first so the image never comes out without it (cross-origin images).
+    for (const img of Array.from(el.querySelectorAll('img')) as HTMLImageElement[]) {
+      if (img.src.startsWith('data:')) continue;
+      try { const d = await imageUrlToDataUrl(img.src); if (d && d.startsWith('data:')) { img.src = d; await new Promise(r => { if (img.complete) r(0); else { img.onload = img.onerror = () => r(0); } }); } } catch { /* keep */ }
+    }
     const canvas = await html2canvas(el, { scale: 3, useCORS: true, allowTaint: false, backgroundColor: '#ffffff', logging: false, onclone: html2canvasOklchOnClone });
     const img = canvas.toDataURL('image/png');
     const name = `HCRS_Serial_${String(data.serial || 'card').replace(/[^A-Za-z0-9_-]/g, '_')}_${String(data.name || '').trim().replace(/[^A-Za-z0-9]+/g, '_')}.png`;
