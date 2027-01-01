@@ -204,20 +204,21 @@ export const buildReceiptCardHtml = (member: UserProfile, receipt: PaymentReceip
 export const RECEIPT_CARD_CSS = `
 .hr-r { width: 198mm; height: 93mm; border: 1.6px solid #1a2b5c; border-radius: 3mm; overflow: hidden; display: flex; flex-direction: column; background: #fff; color: #0f172a; font-family: Arial, "Noto Sans Malayalam", sans-serif; box-sizing: border-box; }
 .hr-r * { box-sizing: border-box; margin: 0; padding: 0; }
+.hr-r, .hr-r * { font-family: Arial, Helvetica, "Noto Sans Malayalam", "Manjari", sans-serif !important; line-height: 1.32 !important; letter-spacing: normal; }
 .hr-hd { display: flex; align-items: center; gap: 3mm; padding: 1.4mm 4mm 1.2mm; }
 .hr-logo, .hr-sp { width: 13mm; height: 14mm; object-fit: contain; flex: none; }
 .hr-t { flex: 1; text-align: center; }
-.hr-t h1 { font-size: 13.5pt; color: #1a2b5c; letter-spacing: .3px; font-weight: 800; }
+.hr-t h1 { font-family: Arial, Helvetica, sans-serif !important; font-size: 13.5pt; color: #1a2b5c; letter-spacing: .3px; font-weight: 800; }
 .hr-t p { font-size: 7.4pt; color: #334155; line-height: 1.35; }
 .hr-t b { color: #1a2b5c; }
 .hr-band { background: #1a2b5c; color: #fff; display: flex; justify-content: space-between; align-items: center; padding: 1mm 4mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .hr-band b { font-size: 10.5pt; letter-spacing: .6px; }
 .hr-band span { font-size: 8.5pt; }
-.hr-bd { flex: 1; display: flex; gap: 3mm; padding: 1.6mm 4mm 1mm; min-height: 0; }
+.hr-bd { flex: 1; display: flex; gap: 3mm; padding: 1.4mm 4mm .8mm; min-height: 0; overflow: hidden; }
 .hr-lf { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .9mm 4mm; align-content: start; }
 .hr-f label { display: block; font-size: 6.2pt; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
 .hr-f label i { font-style: normal; text-transform: none; font-weight: 400; }
-.hr-f div { font-size: 8.2pt; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hr-f div { font-size: 8.2pt; font-weight: 700; white-space: nowrap; overflow: visible; padding-bottom: .25mm; }
 .hr-full { grid-column: 1 / 3; }
 .hr-name div { font-size: 10.2pt; }
 .hr-purpose { grid-column: 1 / 3; background: #f1f5f9; border-radius: 1.5mm; padding: .9mm 2.2mm; margin: .4mm 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -226,7 +227,7 @@ export const RECEIPT_CARD_CSS = `
 .hr-rt { width: 47mm; flex: none; display: flex; flex-direction: column; gap: 1.6mm; }
 .hr-amt { border: 1.6px solid #C2410C; background: #FFF7ED; border-radius: 2mm; text-align: center; padding: 1.4mm 1mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .hr-amt label { font-size: 6.6pt; color: #9a3412; font-weight: 800; letter-spacing: .5px; }
-.hr-amt div { font-size: 19pt; font-weight: 900; color: #9a3412; line-height: 1.1; }
+.hr-amt div { font-size: 19pt; font-weight: 900; color: #9a3412; line-height: 1.15 !important; margin: .4mm 0 .6mm; }
 .hr-amt small { display: block; font-size: 6.5pt; color: #9a3412; font-weight: 700; }
 .hr-thanks { font-size: 7.4pt; color: #1a2b5c; font-weight: 700; text-align: center; }
 .hr-vs { display: flex; justify-content: space-between; align-items: flex-end; }
