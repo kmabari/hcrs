@@ -2541,6 +2541,53 @@ export default function AdminDashboard({
     });
   };
 
+  // District-wise contacts list (name, mobile, Active/Expired). Main admin only.
+  // Opens a print window: choose a printer or "Save as PDF". Each district starts on a new page.
+  const [showContactDistricts, setShowContactDistricts] = useState(false);
+  const printDistrictContacts = (groups: Array<{ code: string; name: string; members: UserProfile[] }>, title: string) => {
+    const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+    const label: Record<string, string> = { active: 'Active', expired: 'Expired', pending: 'Pending', offline: 'Offline' };
+    const date = new Date().toLocaleDateString('en-GB');
+    const sections = groups.map(g => {
+      const rows = g.members
+        .filter(m => m.role !== 'operator' && m.role !== 'admin' && m.membership_type !== 'DISTRICT_ADMIN')
+        .map(m => ({ m, st: getEffectiveMemberStatus(m) }))
+        .filter(x => x.st !== 'rejected')
+        .sort((a, b) => (a.st === 'active' ? 0 : 1) - (b.st === 'active' ? 0 : 1) || String(a.m.name || '').localeCompare(String(b.m.name || '')));
+      const active = rows.filter(r => r.st === 'active').length;
+      const expired = rows.filter(r => r.st === 'expired').length;
+      const body = rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.m.name)}</td><td class="mob">${esc(r.m.mobile)}</td><td><span class="st ${r.st}">${label[r.st] || esc(r.st)}</span></td></tr>`).join('');
+      return `<section><h2>${esc(g.name)} <small>— ആകെ ${rows.length} • Active ${active} • Expired ${expired}</small></h2>
+        <table><thead><tr><th>#</th><th>Name / പേര്</th><th>Mobile</th><th>Status</th></tr></thead><tbody>${body}</tbody></table></section>`;
+    }).join('');
+    const w = window.open('', '_blank');
+    if (!w) { toast.error('Pop-up തടഞ്ഞു. ഈ സൈറ്റിന് pop-up അനുവദിക്കുക.'); return; }
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+      @page { size: A4 portrait; margin: 12mm 10mm 14mm; }
+      body { font-family: Arial, "Noto Sans Malayalam", sans-serif; color: #0f172a; margin: 0; }
+      .top { text-align: center; border-bottom: 2px solid #1a2b5c; padding-bottom: 2mm; margin-bottom: 3mm; }
+      .top h1 { font-size: 14pt; color: #1a2b5c; margin: 0; } .top p { font-size: 8pt; margin: 1mm 0 0; color: #475569; }
+      section { break-after: page; page-break-after: always; } section:last-child { break-after: auto; page-break-after: auto; }
+      h2 { font-size: 12pt; color: #1a2b5c; margin: 0 0 2mm; } h2 small { font-size: 8.5pt; color: #475569; font-weight: 600; }
+      table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+      th { background: #1a2b5c; color: #fff; text-align: left; padding: 1.4mm 2mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      td { border-bottom: 0.5px solid #cbd5e1; padding: 1.2mm 2mm; } td:first-child { width: 10mm; color: #64748b; }
+      tr:nth-child(even) td { background: #f8fafc; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      thead { display: table-header-group; } tr { break-inside: avoid; }
+      .mob { font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+      .st { font-size: 8pt; font-weight: 700; padding: .4mm 2mm; border-radius: 3mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .st.active { background: #dcfce7; color: #166534; } .st.expired { background: #fee2e2; color: #991b1b; }
+      .st.pending { background: #fef3c7; color: #92400e; } .st.offline { background: #e2e8f0; color: #334155; }
+      .foot { position: fixed; bottom: -9mm; left: 0; right: 0; text-align: center; font-size: 7pt; color: #94a3b8; }
+    </style></head><body>
+      <div class="top"><h1>HIGHRICH COMMUNITY REVIVAL SOCIETY — Members Contact List</h1><p>Reg. No: TSR/TC/93/2025 • Generated: ${date}</p></div>
+      ${sections}
+      <div class="foot">രഹസ്യ രേഖ – HCRS ആവശ്യത്തിന് മാത്രം / Confidential – for HCRS use only</div>
+      <script>window.onload = function () { setTimeout(function () { window.print(); }, 300); };<\/script>
+    </body></html>`);
+    w.document.close();
+  };
+
   const [receiptDistrictsDone, setReceiptDistrictsDone] = useState<Record<string, string>>(() => {
     try { return JSON.parse(localStorage.getItem('hcrs_receipt_pdf_done') || '{}') || {}; } catch { return {}; }
   });
@@ -3947,6 +3994,49 @@ export default function AdminDashboard({
                                 >
                                   <Printer className="w-3.5 h-3.5 mr-1" />
                                   Print / PDF
+                                </Button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {isSuperAdmin && (
+                        <Button
+                          onClick={() => setShowContactDistricts(v => !v)}
+                          size="sm"
+                          variant="outline"
+                          className="h-10 rounded-xl font-bold text-xs w-full sm:w-auto flex-1 sm:flex-none border-sky-300 text-sky-800 hover:bg-sky-50"
+                          title="പേര്, മൊബൈൽ, Active/Expired — ജില്ല തിരിച്ച്"
+                        >
+                          <Printer className="w-4 h-4 mr-1" />
+                          ജില്ല തിരിച്ച് Contacts PDF
+                        </Button>
+                      )}
+                      {isSuperAdmin && showContactDistricts && (
+                        <div className="w-full basis-full rounded-xl border border-sky-200 bg-sky-50/60 p-2 space-y-1.5">
+                          <p className="text-[11px] font-bold text-sky-900 px-1">പേര്, മൊബൈൽ, Active / Expired മാത്രം. ബട്ടൺ അമർത്തിയാൽ പ്രിന്റ് തുറക്കും — "Save as PDF" തിരഞ്ഞെടുക്കുക. (രഹസ്യ രേഖ — ഗ്രൂപ്പുകളിൽ ഇടരുത്.)</p>
+                          <Button
+                            size="sm"
+                            onClick={() => printDistrictContacts(receiptDistrictGroups, `HCRS_Contacts_All_Districts_${new Date().toISOString().slice(0, 10)}`)}
+                            className="w-full h-9 rounded-lg text-[11px] font-bold !bg-sky-700 hover:!bg-sky-800 !text-white"
+                          >
+                            <Printer className="w-3.5 h-3.5 mr-1" /> എല്ലാ ജില്ലകളും ഒരു ഫയലിൽ (ഓരോ ജില്ലയും പുതിയ പേജിൽ)
+                          </Button>
+                          {receiptDistrictGroups.map(g => {
+                            const act = g.members.filter(m => getEffectiveMemberStatus(m) === 'active').length;
+                            const exp = g.members.filter(m => getEffectiveMemberStatus(m) === 'expired').length;
+                            return (
+                              <div key={g.code} className="flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5">
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-black text-slate-900 truncate">{g.name}</p>
+                                  <p className="text-[10px] font-bold text-slate-500">Active {act} • Expired {exp}</p>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  onClick={() => printDistrictContacts([g], `HCRS_Contacts_${g.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}`)}
+                                  className="h-8 rounded-lg text-[11px] font-bold !bg-sky-600 hover:!bg-sky-700 !text-white"
+                                >
+                                  <Printer className="w-3.5 h-3.5 mr-1" /> PDF
                                 </Button>
                               </div>
                             );
