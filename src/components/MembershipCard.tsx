@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
-import { Download, MapPin, ShieldCheck, Camera, PartyPopper, Share2, LogOut, Calendar, Phone, Mail, Award, Clock, User, Printer, FileText, MessageCircle, Headphones, ExternalLink } from 'lucide-react';
+import { Download, MapPin, ShieldCheck, Camera, PartyPopper, Share2, LogOut, Calendar, Phone, Mail, Award, Clock, User, Printer, FileText, MessageCircle, Headphones, ExternalLink, FileDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { UserProfile } from '@/src/types';
@@ -1060,6 +1060,19 @@ export default function MembershipCard({ member, onUpdatePhoto, showCelebration 
       {/* Sleek Action Controls */}
       {!isScreenshotMode && (
         <div className="flex flex-col gap-4 w-full px-2 pb-24 shrink-0 transition-all font-sans">
+          {(member.status === 'active' || member.isApproved || isAdmin) && (
+            <div className="grid grid-cols-3 gap-2">
+              <button type="button" onClick={downloadPNG} className="h-14 rounded-2xl bg-white border-2 border-slate-200 text-slate-900 text-xs font-black flex flex-col items-center justify-center gap-1 shadow-sm active:scale-[0.98] cursor-pointer">
+                <Download className="w-5 h-5" />ചിത്രം (Image)
+              </button>
+              <button type="button" onClick={downloadA4PDF} className="h-14 rounded-2xl bg-white border-2 border-slate-200 text-slate-900 text-xs font-black flex flex-col items-center justify-center gap-1 shadow-sm active:scale-[0.98] cursor-pointer">
+                <FileDown className="w-5 h-5" />PDF
+              </button>
+              <button type="button" onClick={handlePrintCard} className="h-14 rounded-2xl bg-white border-2 border-slate-200 text-slate-900 text-xs font-black flex flex-col items-center justify-center gap-1 shadow-sm active:scale-[0.98] cursor-pointer">
+                <Printer className="w-5 h-5" />Print
+              </button>
+            </div>
+          )}
           {(member.status === 'active' || member.isApproved || isAdmin) && (
             <div className="flex flex-col gap-3">
               {/* ULTRA CRISP PREMIUM CRYSTAL GLASS UI BANNER */}

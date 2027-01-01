@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { auth, db, storage, handleFirestoreError, OperationType, secondaryAuth, secondaryDb } from './lib/firebase';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, signInWithPopup, signInWithRedirect, getRedirectResult, updatePassword } from 'firebase/auth';
+import SerialCardModal, { serialCardFromClaim, type SerialCardData } from './components/SerialCardModal';
 import { Clock, LogOut, Camera, ShieldCheck, RefreshCw, Users, ShieldAlert, ArrowRight, Eye, EyeOff, Pencil, Trash2, MoreVertical, Receipt, Mail, Smartphone, Search, MapPin, Plus, CheckCircle2, AlertTriangle, Info, Printer, Download, Share2, FileText, MessageCircle, LayoutDashboard } from 'lucide-react';
 import { Timestamp, setDoc, doc, updateDoc, deleteDoc, collection, onSnapshot, query, getDoc, getDocs, runTransaction, serverTimestamp, where, increment, limit, addDoc, writeBatch, getDocsFromServer, getDocFromServer, getCountFromServer } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -308,6 +309,12 @@ export default function App() {
   const [showAllPrintMenu, setShowAllPrintMenu] = useState(false);
   const [showFormBreakdown, setShowFormBreakdown] = useState(false);
   const [openFormMenuKey, setOpenFormMenuKey] = useState<string | null>(null);
+  const [serialCards, setSerialCards] = useState<SerialCardData[] | null>(null);
+  useEffect(() => {
+    const onCards = (e: Event) => { const d = (e as CustomEvent).detail; if (Array.isArray(d)) setSerialCards(d); };
+    window.addEventListener('hcrs:serial-cards', onCards);
+    return () => window.removeEventListener('hcrs:serial-cards', onCards);
+  }, []);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showFormVideo, setShowFormVideo] = useState(false);
 
@@ -4277,7 +4284,7 @@ export default function App() {
                         onClick={toggleIdCard}
                         className="rounded-xl p-3 bg-white text-[#142039] flex flex-col items-center justify-center gap-1.5 hover:bg-slate-100 active:scale-[0.98] transition-all cursor-pointer shadow-sm"
                       >
-                        <ShieldCheck className="w-7 h-7" />
+                        {showIdCard ? <EyeOff className="w-7 h-7" /> : <Eye className="w-7 h-7" />}
                         <span className="text-sm font-black">{showIdCard ? 'കാർഡ് മറയ്ക്കുക' : 'കാർഡ് കാണുക'}</span>
                       </button>
                     </div>
@@ -4355,9 +4362,16 @@ export default function App() {
                         className="mt-4 w-full min-h-[60px] rounded-2xl px-4 py-3.5 font-black text-sm sm:text-base text-white flex items-center justify-center gap-2 text-center leading-snug shadow-md hover:brightness-125 active:scale-[0.99] transition-all cursor-pointer"
                         style={{ backgroundColor: '#142039' }}
                       >
-                        {formCount === 0
-                          ? '📝 സ്റ്റേറ്റ്മെന്റ് & വെരിഫിക്കേഷൻ ഫോം പൂരിപ്പിക്കുക'
-                          : <><FileText className="w-5 h-5 shrink-0" /> ഫോം തുറക്കുക / കുടുംബാംഗത്തെ ചേർക്കുക</>}
+                        <FileText className="w-5 h-5 shrink-0" /> പുതിയ ഫോം / കുടുംബാംഗങ്ങളുടെ ഫോം പൂരിപ്പിക്കുക
+                      </button>
+                    )}
+                    {formCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleViewAllClaims}
+                        className="mt-2.5 w-full min-h-[52px] rounded-2xl px-4 py-3 font-black text-sm sm:text-base bg-white text-[#9A3412] flex items-center justify-center gap-2 text-center leading-snug shadow-sm hover:bg-orange-50 active:scale-[0.99] transition-all cursor-pointer"
+                      >
+                        <Eye className="w-5 h-5 shrink-0" /> ഫോം കാണുക (കാണാൻ മാത്രം)
                       </button>
                     )}
 
@@ -4497,7 +4511,10 @@ export default function App() {
                               </button>
                             </div>
                             {isOpen && (
-                              <div className="grid grid-cols-4 gap-1.5 px-3 pb-3">
+                              <div className="grid grid-cols-5 gap-1.5 px-3 pb-3">
+                                <button type="button" onClick={() => { setOpenFormMenuKey(null); setSerialCards([serialCardFromClaim(claim, relMlOf(claim), user.membershipId)].filter(c => c.serial)); }} className="h-10 rounded-lg bg-amber-300 text-[#0F5E6E] text-[11px] font-black flex flex-col items-center justify-center cursor-pointer" title={`സീരിയൽ കാർഡ് - ${name}`}>
+                                  <Eye className="w-4 h-4" />സീരിയൽ
+                                </button>
                                 <button type="button" onClick={() => { setOpenFormMenuKey(null); handleViewSingleClaim(claim); }} className="h-10 rounded-lg bg-white text-[#0F5E6E] text-xs font-black flex flex-col items-center justify-center cursor-pointer" title={`കാണുക - ${name}`}>
                                   <Eye className="w-4 h-4" />കാണുക
                                 </button>
@@ -4529,7 +4546,7 @@ export default function App() {
                           className="w-full rounded-xl border-2 border-dashed border-white/40 p-3 text-sm font-black flex items-center justify-center gap-2 hover:bg-white/10 transition-colors cursor-pointer text-center"
                         >
                           <Plus className="w-4 h-4 shrink-0" />
-                          {formCount === 0 ? 'സ്വന്തം / ഭാര്യ / രക്ഷിതാവ് / മക്കൾ ചേർക്കുക' : 'ഭാര്യ / രക്ഷിതാവ് / മക്കൾ ചേർക്കുക'} ({remainingForms} ബാക്കി)
+                          പുതിയ ഫോം / കുടുംബാംഗങ്ങളുടെ ഫോം പൂരിപ്പിക്കുക ({remainingForms} ബാക്കി)
                         </button>
                       )}
                       {formCount > 0 && (
@@ -4938,6 +4955,7 @@ export default function App() {
       )}
 
       {!isScreenshotMode && view !== 'support' && <AiChatSupport />}
+      {serialCards && <SerialCardModal cards={serialCards} onClose={() => setSerialCards(null)} />}
       <Toaster position="top-center" richColors theme="dark" />
     </div>
   );

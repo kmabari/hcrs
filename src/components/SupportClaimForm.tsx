@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { SerialCard, serialCardFromClaim, downloadSerialCardImage, type SerialCardData } from './SerialCardModal';
 import { fmtDate, fmtId, fmtNum, validJoiningDate } from '../lib/format';
 import { DistrictSelect, ConstituencySelect } from './GeoSelect';
 import { normalizeDistrict, normalizeConstituency, constituenciesFor, districtLabel } from '../lib/geo';
-import { type ChildSlot, CHILD_SLOTS, isChildRelation, childGenderKnown, childRelOf, childSlotNo, childSlotKey, childSlotFormNo, childSlotMl, childSlotEn , collapseDuplicateClaims } from '../lib/familySlots';
+import { type ChildSlot, CHILD_SLOTS, isChildRelation, childGenderKnown, childRelOf, childSlotNo, childSlotKey, childSlotFormNo, childSlotMl, childSlotEn , collapseDuplicateClaims, relationLabelOf } from '../lib/familySlots';
 import { authenticatedFetch } from '../lib/authenticatedFetch';
 import { CONSENT_TEXT_VERSION, CONSENT_TICKS, HEALTH_CONSENT, NEW_CONSENT_TICK_IDS, latestConsent, hasV51Consent, normMobile10, claimHighrichIdsText } from '../lib/claimV5';
 import { motion, AnimatePresence } from 'motion/react';
@@ -2235,6 +2236,14 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     return { name, relationLabel };
   };
 
+  // Serial cards for all submitted forms (society-issued numbers), shown in a viewer with image download.
+  const openAllSerialCards = () => {
+    const list = collapseDuplicateClaims(submittedClaims).filter((c: any) => c?.tokenNo || c?.serialNo);
+    if (!list.length) { toast.error('സീരിയൽ നമ്പർ ഇതുവരെ ലഭ്യമല്ല.'); return; }
+    const cards: SerialCardData[] = list.map((c: any) => serialCardFromClaim(c, relationLabelOf(c), user.membershipId));
+    // The viewer lives in App (shown above every screen of this form).
+    window.dispatchEvent(new CustomEvent('hcrs:serial-cards', { detail: cards }));
+  };
   const downloadTokenCard = async (relId: string, tokenVal: string | number, personName: string) => {
     const cardElement = document.getElementById(`token-card-${relId}`);
     if (!cardElement) {
@@ -4032,100 +4041,15 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               
               return (
                 <div key={rel} className="flex flex-col items-center gap-4 animate-in fade-in zoom-in duration-500 w-full">
-                  {/* Beautiful 3D PVC Style Premium Token Card */}
-                  <div 
-                    id={`token-card-${rel}`}
-                    className="w-full max-w-[340px] h-[525px] rounded-[24px] text-white relative overflow-hidden font-sans border-[6px] border-slate-700 flex flex-col justify-between shrink-0 select-none shadow-[15px_20px_35px_rgba(0,0,0,0.85)] bg-gradient-to-br from-[#121b2b] via-[#090f19] to-[#02050b] p-5 pt-6 mx-auto"
-                  >
-                    {/* Top gradient strip */}
-                    <div className="bg-gradient-to-r from-[#FF1493] via-[#ec008c] to-[#990055] h-1.5 w-full absolute top-0 left-0 z-30" />
-                    
-                    {/* Security Lines Texture overlay */}
-                    <div className="absolute inset-0 opacity-[0.06] bg-[repeating-linear-gradient(0deg,#fff_0px,#fff_1px,transparent_1px,transparent_18px)] pointer-events-none" />
-                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,20,147,0.14),transparent_70%)] pointer-events-none" />
-
-                    {/* Header: Logo & Branding */}
-                    <div className="flex items-center justify-between gap-2.5 shrink-0 border-b border-slate-800/60 pb-3">
-                      <div className="bg-white rounded-full p-1 w-10 h-10 flex items-center justify-center shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_2px_4px_rgba(0,0,0,0.2)] shrink-0">
-                        <img 
-                          src="https://i.ibb.co/DHKT5DRn/1000072034-removebg-preview-1.png" 
-                          alt="HCRS Seal" 
-                          className="w-8 h-8 object-contain" 
-                          crossOrigin="anonymous" 
-                        />
-                      </div>
-                      <div className="text-left flex-1">
-                        <h1 className="text-[8.5px] font-black tracking-tight leading-tight uppercase text-slate-150">
-                          HIGHRICH ONLINE SHOPPE PVT. LTD.
-                        </h1>
-                        <p className="text-[6.5px] text-[#FF1493] font-black tracking-widest uppercase leading-none italic mt-0.5">
-                          FINANCIAL REGISTRY PREMIUM SERIAL CARD
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Ribbon Subtitle */}
-                    <div className="text-center my-0.5 shrink-0">
-                      <span className="bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 font-extrabold text-[8px] uppercase tracking-[0.14em] px-3 py-1 rounded-full inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-2.5 h-2.5 animate-pulse" /> Verified Claim Submission
-                      </span>
-                    </div>
-
-                    {/* Giant Golden Metal Token Display Block */}
-                    <div className="my-2.5 p-5 rounded-2xl bg-gradient-to-b from-slate-950 to-black border border-slate-800/80 shadow-[inset_0_2px_4px_rgba(0,0,0,0.95),0_4px_15px_rgba(255,20,147,0.15)] text-center flex flex-col justify-center items-center relative">
-                      <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.015] to-transparent pointer-events-none" />
-                      
-                      <p className="text-[9.5px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1 font-sans">
-                        ഫോം സീരിയൽ നമ്പർ
-                      </p>
-                      <h2 className="text-[#FF1493] text-5xl font-black tracking-tighter drop-shadow-[0_4px_10px_rgba(255,20,147,0.55)] font-mono my-2.5">
-                        #{token}
-                      </h2>
-                      <div className="w-[50%] h-[1.5px] bg-gradient-to-r from-transparent via-[#FF1493]/30 to-transparent my-1" />
-                      <p className="text-[8.5px] text-[#FF1493] font-mono tracking-widest font-black uppercase mt-1">
-                        PREMIUM SECURITY SERIAL #0{token}
-                      </p>
-                    </div>
-
-                    {/* Custom Member Details styled as elegant glass plate */}
-                    <div className="space-y-1.5 shrink-0 bg-white/5 p-3.5 rounded-xl border border-white/5 text-[11px] font-bold">
-                      <div className="flex justify-between py-1 border-b border-white/5">
-                        <span className="text-slate-400 font-extrabold text-[8px] uppercase tracking-wider">പേര് (Name)</span>
-                        <span className="text-white truncate max-w-[170px] uppercase font-black">{pName}</span>
-                      </div>
-                      <div className="flex justify-between py-1 border-b border-white/5">
-                        <span className="text-slate-400 font-extrabold text-[8px] uppercase tracking-wider">ബന്ധം (Relation)</span>
-                        <span className="text-brand-magenta font-black">{relationLabel}</span>
-                      </div>
-                      <div className="flex justify-between py-1">
-                        <span className="text-slate-400 font-extrabold text-[8px] uppercase tracking-wider">സെക്യൂർ ചെയ്ത ദിവസം (Date)</span>
-                        <span className="text-[#00BFFF] font-black font-mono">{new Date().toLocaleDateString('en-IN')}</span>
-                      </div>
-                    </div>
-
-                    {/* Security Signatures bottom row */}
-                    <div className="flex justify-between items-center border-t border-slate-800/60 pt-2.5 shrink-0 text-center">
-                      <div className="text-left">
-                        <p className="text-[5px] font-bold text-slate-505 font-mono tracking-widest leading-none">SECURITY CODE</p>
-                        <p className="text-[7.5px] font-black text-brand-magenta font-mono tracking-tight mt-0.5">SHA-{token}F{token}X92</p>
-                      </div>
-                      <div className="bg-slate-900/50 border border-slate-800 px-2 py-1 rounded">
-                        <span className="text-[#00BFFF] text-[5.5px] font-black uppercase tracking-widest">STATUS: SAVED</span>
-                      </div>
-                      <div>
-                        <p className="text-[5.5px] font-black text-slate-500 uppercase tracking-widest leading-none">AUTHORIZED BY</p>
-                        <p className="text-[7px] font-extrabold text-slate-300 mt-0.5 italic">Company Legal & Audit Cell</p>
-                      </div>
-                    </div>
-                  </div>
+                  <SerialCard id={`token-card-${rel}`} data={{ serial: String(token), name: pName, relation: relationLabel, memberId: user.membershipId, date: new Date().toLocaleDateString('en-GB') }} />
 
                   {/* High Quality Download trigger button */}
                   <Button 
-                    onClick={() => downloadTokenCard(rel, token as string, pName)}
+                    onClick={() => downloadSerialCardImage(`token-card-${rel}`, { serial: String(token), name: pName, relation: relationLabel })}
                     className="w-full max-w-[340px] h-11 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black rounded-xl text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all border border-emerald-400/20 mx-auto"
                   >
                     <Download className="w-4 h-4 text-white animate-bounce" />
-                    <span>സീരിയൽ നമ്പർ കാർഡ് സേവ് ചെയ്യുക</span>
+                    <span>സീരിയൽ കാർഡ് ചിത്രമായി സേവ് ചെയ്യുക</span>
                   </Button>
                 </div>
               );
@@ -4394,16 +4318,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto min-w-0">
                 <Button
                   type="button"
-                  onClick={() => {
-                    const allTokensMap: Record<string, string> = {};
-                    if (selfClaim?.tokenNo || selfClaim?.serialNo) allTokensMap['Self'] = String(selfClaim.tokenNo || selfClaim.serialNo);
-                    if (spouseClaim?.tokenNo || spouseClaim?.serialNo) allTokensMap[spouseClaim.relation || 'Spouse'] = String(spouseClaim.tokenNo || spouseClaim.serialNo);
-                    if (parentClaim?.tokenNo || parentClaim?.serialNo) allTokensMap[parentClaim.relation || 'Parent'] = String(parentClaim.tokenNo || parentClaim.serialNo);
-                    childClaims.forEach(c => { if (c.tokenNo || c.serialNo) allTokensMap[childSlotKey({ rel: childRelOf(c), n: childSlotNo(c) })] = String(c.tokenNo || c.serialNo); });
-                    setNewlyAssignedTokens(allTokensMap);
-                    setCompleted(true);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
+                  onClick={openAllSerialCards}
                   className="min-h-10 h-auto py-2 px-2.5 sm:px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md cursor-pointer flex-1 sm:flex-initial min-w-0 max-w-full whitespace-normal text-center"
                 >
                   <CreditCard className="w-4 h-4 text-white shrink-0" />
@@ -5019,16 +4934,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto min-w-0">
                 <Button
                   type="button"
-                  onClick={() => {
-                    const allTokensMap: Record<string, string> = {};
-                    if (selfClaim?.tokenNo || selfClaim?.serialNo) allTokensMap['Self'] = String(selfClaim.tokenNo || selfClaim.serialNo);
-                    if (spouseClaim?.tokenNo || spouseClaim?.serialNo) allTokensMap[spouseClaim.relation || 'Spouse'] = String(spouseClaim.tokenNo || spouseClaim.serialNo);
-                    if (parentClaim?.tokenNo || parentClaim?.serialNo) allTokensMap[parentClaim.relation || 'Parent'] = String(parentClaim.tokenNo || parentClaim.serialNo);
-                    childClaims.forEach(c => { if (c.tokenNo || c.serialNo) allTokensMap[childSlotKey({ rel: childRelOf(c), n: childSlotNo(c) })] = String(c.tokenNo || c.serialNo); });
-                    setNewlyAssignedTokens(allTokensMap);
-                    setCompleted(true);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
+                  onClick={openAllSerialCards}
                   className="min-h-10 h-auto py-2 px-2.5 sm:px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md cursor-pointer flex-1 sm:flex-initial min-w-0 max-w-full whitespace-normal text-center"
                 >
                   <CreditCard className="w-4 h-4 text-white shrink-0" />
@@ -5641,16 +5547,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto min-w-0">
                 <Button
                   type="button"
-                  onClick={() => {
-                    const allTokensMap: Record<string, string> = {};
-                    if (selfClaim?.tokenNo || selfClaim?.serialNo) allTokensMap['Self'] = String(selfClaim.tokenNo || selfClaim.serialNo);
-                    if (spouseClaim?.tokenNo || spouseClaim?.serialNo) allTokensMap[spouseClaim.relation || 'Spouse'] = String(spouseClaim.tokenNo || spouseClaim.serialNo);
-                    if (parentClaim?.tokenNo || parentClaim?.serialNo) allTokensMap[parentClaim.relation || 'Parent'] = String(parentClaim.tokenNo || parentClaim.serialNo);
-                    childClaims.forEach(c => { if (c.tokenNo || c.serialNo) allTokensMap[childSlotKey({ rel: childRelOf(c), n: childSlotNo(c) })] = String(c.tokenNo || c.serialNo); });
-                    setNewlyAssignedTokens(allTokensMap);
-                    setCompleted(true);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
+                  onClick={openAllSerialCards}
                   className="min-h-10 h-auto py-2 px-2.5 sm:px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md cursor-pointer flex-1 sm:flex-initial min-w-0 max-w-full whitespace-normal text-center"
                 >
                   <CreditCard className="w-4 h-4 text-white shrink-0" />
@@ -6287,16 +6184,7 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto min-w-0">
                 <Button
                   type="button"
-                  onClick={() => {
-                    const allTokensMap: Record<string, string> = {};
-                    if (selfClaim?.tokenNo || selfClaim?.serialNo) allTokensMap['Self'] = String(selfClaim.tokenNo || selfClaim.serialNo);
-                    if (spouseClaim?.tokenNo || spouseClaim?.serialNo) allTokensMap[spouseClaim.relation || 'Spouse'] = String(spouseClaim.tokenNo || spouseClaim.serialNo);
-                    if (parentClaim?.tokenNo || parentClaim?.serialNo) allTokensMap[parentClaim.relation || 'Parent'] = String(parentClaim.tokenNo || parentClaim.serialNo);
-                    childClaims.forEach(c => { if (c.tokenNo || c.serialNo) allTokensMap[childSlotKey({ rel: childRelOf(c), n: childSlotNo(c) })] = String(c.tokenNo || c.serialNo); });
-                    setNewlyAssignedTokens(allTokensMap);
-                    setCompleted(true);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
+                  onClick={openAllSerialCards}
                   className="min-h-10 h-auto py-2 px-2.5 sm:px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md cursor-pointer flex-1 sm:flex-initial min-w-0 max-w-full whitespace-normal text-center"
                 >
                   <CreditCard className="w-4 h-4 text-white shrink-0" />
