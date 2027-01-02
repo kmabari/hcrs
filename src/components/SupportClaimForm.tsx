@@ -1829,7 +1829,12 @@ export function SupportClaimForm({ user, initialClaims, onClose, onBack, onSubmi
     // Clear the previous member's rendered claim state immediately on account change.
     // The authoritative claims are repopulated only after ownership verification finishes.
     setAlreadySubmitted(false);
-    setSubmittedClaims([]);
+    // Show this member's already-loaded forms at once (only forms whose uid is this member's own uid), so the
+    // submitted cards (Serial card / Edit) appear immediately. The verified lookup below then replaces them.
+    const uidNow = String(user?.uid || '');
+    const seed = uidNow ? (initialClaims || []).filter((c: any) => c && String(c.uid || '') === uidNow) : [];
+    setSubmittedClaims(collapseDuplicateClaims(seed));
+    if (seed.some((c: any) => c.relation === 'Self')) setSelfSelected(false);
     checkExistingClaims();
   }, [user]);
 

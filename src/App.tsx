@@ -28,7 +28,7 @@ import { Badge } from '@/components/ui/badge';
 import { auth, db, storage, handleFirestoreError, OperationType, secondaryAuth, secondaryDb } from './lib/firebase';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, signInWithPopup, signInWithRedirect, getRedirectResult, updatePassword } from 'firebase/auth';
 import SerialCardModal, { serialCardFromClaim, type SerialCardData } from './components/SerialCardModal';
-import { Clock, LogOut, Camera, ShieldCheck, RefreshCw, Users, ShieldAlert, ArrowRight, Eye, EyeOff, Pencil, Trash2, MoreVertical, Receipt, Mail, Smartphone, Search, MapPin, Plus, CheckCircle2, AlertTriangle, Info, Printer, Download, Share2, FileText, MessageCircle, LayoutDashboard } from 'lucide-react';
+import { ArrowLeft, Clock, LogOut, Camera, ShieldCheck, RefreshCw, Users, ShieldAlert, ArrowRight, Eye, EyeOff, Pencil, Trash2, MoreVertical, Receipt, Mail, Smartphone, Search, MapPin, Plus, CheckCircle2, AlertTriangle, Info, Printer, Download, Share2, FileText, MessageCircle, LayoutDashboard } from 'lucide-react';
 import { Timestamp, setDoc, doc, updateDoc, deleteDoc, collection, onSnapshot, query, getDoc, getDocs, runTransaction, serverTimestamp, where, increment, limit, addDoc, writeBatch, getDocsFromServer, getDocFromServer, getCountFromServer } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { compressImage } from './lib/imageUtils';
@@ -227,6 +227,45 @@ export default function App() {
     return 'loading';
   });
   const currentViewRef = useRef(view);
+  // Device / browser Back: every screen change is a history step, so Back returns to the previous
+  // screen (dashboard ⇄ form ⇄ home) instead of leaving the site. Nothing here signs the user out.
+  const lastHistoryView = useRef<string | null>(null);
+  const viewFromPop = useRef(false);
+  useEffect(() => {
+    if (view === 'loading') return;
+    try {
+      if (viewFromPop.current) { viewFromPop.current = false; lastHistoryView.current = view; return; }
+      const state = { ...(window.history.state || {}), hcrsView: view };
+      if (!lastHistoryView.current) window.history.replaceState(state, '');
+      else if (lastHistoryView.current !== view) {
+        // Some screens (Janamail / e-Ledger) already pushed their own URL entry: label it instead of adding another.
+        const ownEntry = !window.history.state?.hcrsView && ((view === 'janamail' && window.location.pathname.startsWith('/janamail')) || (view === 'eledger' && window.location.pathname.startsWith('/eledger')));
+        if (ownEntry) window.history.replaceState(state, ''); else window.history.pushState({ hcrsView: view }, '');
+      }
+      lastHistoryView.current = view;
+    } catch { /* history API unavailable */ }
+  }, [view]);
+  const lastAppViewRef = useRef<string>('card');
+  useEffect(() => { if (['card', 'admin', 'operator', 'support'].includes(view)) lastAppViewRef.current = view === 'support' ? 'card' : view; }, [view]);
+  const userForNavRef = useRef<any>(null);
+  useEffect(() => {
+    const NEEDS_LOGIN = ['card', 'support', 'admin', 'operator', 'change-password', 'complete-profile'];
+    const onPop = (e: PopStateEvent) => {
+      let target: string | undefined = e.state?.hcrsView;
+      if (!target) {
+        const path = window.location.pathname;
+        target = path.startsWith('/janamail') ? 'janamail' : path.startsWith('/eledger') ? 'eledger' : 'landing';
+      }
+      if (target === 'loading') target = 'landing';
+      if (NEEDS_LOGIN.includes(target) && !userForNavRef.current) target = 'landing';
+      if (target === 'admin' && lastAppViewRef.current !== 'admin') target = lastAppViewRef.current;
+      viewFromPop.current = true;
+      setView(target as any);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   // If a renewal payment's checkout callback was lost (UPI app reloaded the page), finish it now.
   useEffect(() => {
     let cancelled = false;
@@ -246,6 +285,7 @@ export default function App() {
   }, [view]);
 
   const [user, setUser] = useState<UserProfile | null>(null);
+  userForNavRef.current = user;
   useEffect(() => {
     if (!user || view !== 'admin') return;
     const mainAccount = isMainAdminAccount(auth.currentUser?.email);
@@ -4031,6 +4071,12 @@ export default function App() {
         }
         return null;
       })()}
+      {view === 'landing' && user && (
+        <div className="sticky top-0 z-[60] w-full bg-[#142039] text-white px-3 py-2 flex items-center justify-between gap-2 shadow-md">
+          <span className="text-xs font-bold truncate">നിങ്ങൾ ലോഗിൻ ചെയ്തിട്ടുണ്ട് • {user.name}</span>
+          <button type="button" onClick={() => setView(lastAppViewRef.current as any)} className="shrink-0 h-8 px-3 rounded-lg bg-amber-400 text-[#142039] text-xs font-black cursor-pointer">ഡാഷ്ബോർഡിലേക്ക് →</button>
+        </div>
+      )}
       {view === 'landing' && (
         <LandingPage 
           announcements={announcements}
@@ -4164,13 +4210,16 @@ export default function App() {
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 min-h-screen flex flex-col items-center py-6 px-4">
           {/* Dashboard Header with Logo */}
           {!isScreenshotMode && (
-            <div className="w-full max-w-[720px] mb-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-md">
-              <div className="flex items-center gap-4 sm:gap-5">
+            <div className="relative w-full max-w-[720px] mb-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-md">
+              <button type="button" onClick={() => setView('landing')} className="absolute left-2 top-2 h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-black flex items-center gap-1 hover:bg-slate-50 cursor-pointer" aria-label="ഹോം പേജിലേക്ക്">
+                <ArrowLeft className="w-4 h-4" /> ഹോം
+              </button>
+              <div className="flex items-center gap-4 sm:gap-5 pt-6 sm:pt-0 sm:pl-16">
                 <Logo size="sm" className="w-16 h-16 sm:w-20 sm:h-20 shrink-0" />
                 <div>
                   <h1 className="text-sm sm:text-base md:text-lg font-black text-slate-900 tracking-wide uppercase leading-tight">HIGHRICH COMMUNITY REVIVAL SOCIETY</h1>
                   <p className="text-xs sm:text-sm font-extrabold text-amber-600 uppercase tracking-widest mt-1">
-                    {String(user.membership_type || user.membershipType || '').toUpperCase().includes('LIFE') ? 'Life Member' : (user.isAdmin ? 'Admin Console' : 'Official Member')}
+                    {String(user.membership_type || user.membershipType || '').toUpperCase().includes('LIFE') ? 'Life Member' : (user.isAdmin ? 'Admin Console' : 'District Ad Hoc Member')}
                   </p>
                 </div>
               </div>
@@ -4371,7 +4420,7 @@ export default function App() {
                         onClick={handleViewAllClaims}
                         className="mt-2.5 w-full min-h-[52px] rounded-2xl px-4 py-3 font-black text-sm sm:text-base bg-white text-[#9A3412] flex items-center justify-center gap-2 text-center leading-snug shadow-sm hover:bg-orange-50 active:scale-[0.99] transition-all cursor-pointer"
                       >
-                        <Eye className="w-5 h-5 shrink-0" /> ഫോം കാണുക (കാണാൻ മാത്രം)
+                        <Eye className="w-5 h-5 shrink-0" /> ഫോം കാണുക
                       </button>
                     )}
 
@@ -4418,33 +4467,7 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="relative mt-3">
-                          <button
-                            type="button"
-                            onClick={() => setShowAllPrintMenu(!showAllPrintMenu)}
-                            className="w-full h-12 rounded-xl bg-white text-[#142039] font-black text-sm flex items-center justify-center gap-2 shadow-sm hover:bg-slate-100 active:scale-[0.99] transition-all cursor-pointer"
-                          >
-                            <Printer className="w-4 h-4" /> എല്ലാം Print / PDF
-                          </button>
-                          {showAllPrintMenu && (
-                            <div className="mt-2 grid grid-cols-2 gap-2">
-                              <button
-                                type="button"
-                                onClick={() => { setShowAllPrintMenu(false); handlePrintAllClaims(); }}
-                                className="h-11 rounded-xl bg-[#142039] text-white font-black text-sm flex items-center justify-center gap-2 cursor-pointer"
-                              >
-                                <Printer className="w-4 h-4" /> Print ({formCount} പേജ്)
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => { setShowAllPrintMenu(false); handleDownloadAllClaimsPdf(); }}
-                                className="h-11 rounded-xl bg-[#142039] text-white font-black text-sm flex items-center justify-center gap-2 cursor-pointer"
-                              >
-                                <Download className="w-4 h-4" /> PDF ({formCount} പേജ്)
-                              </button>
-                            </div>
-                          )}
-                        </div>
+
 
                         <button
                           type="button"
