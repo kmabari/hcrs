@@ -461,7 +461,7 @@ export default function RegistrationForm({
         const q = query(
           usersRef, 
           where('mobile', 'in', [cleanMobile, `+91${cleanMobile}`, `91${cleanMobile}`, `0${cleanMobile}`, `+91 ${cleanMobile}`]), 
-          limit(10)
+          limit(5) // Firestore rules allow visitors (not signed in) list queries of at most 5 docs
         );
         const resAll = await getDocs(q);
         const res = { empty: !resAll.docs.some(d => ['pending', 'active', 'offline', 'disabled'].includes(String((d.data() as any).status || ''))) };
